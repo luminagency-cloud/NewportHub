@@ -23,7 +23,8 @@ test('parseSocialForm collects set links and errors', () => {
   f.set('social_instagram', '');
   f.set('social_tiktok', 'https://example.com/x');
   const r = parseSocialForm(f);
-  assert.deepEqual(r.social, { facebook: 'https://facebook.com/shop' });
+  // A bad link stays as typed so the form can show it with the error; errors block the save.
+  assert.deepEqual(r.social, { facebook: 'https://facebook.com/shop', tiktok: 'https://example.com/x' });
   assert.equal(r.errors.length, 1);
   assert.deepEqual(parseSocialForm(new FormData()), { social: null, errors: [] });
 });

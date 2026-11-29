@@ -87,6 +87,7 @@ export const listings = sqliteTable(
     description: text('description'),
     hours: text('hours', { mode: 'json' }).$type<Hours>(),
     /** Paid plans only on the public site. Kept when a listing drops to Basic. */
+    /** Unused since 0021 moved it into `social`. Kept so a link on no known network is not lost. */
     socialUrl: text('social_url'),
     menuUrl: text('menu_url'),
     bookingUrl: text('booking_url'),
@@ -117,7 +118,7 @@ export const listings = sqliteTable(
     compRequestNote: text('comp_request_note'),
     /** Google place id from the import source. Lets the seed script re-run without duplicates. */
     sourcePlaceId: text('source_place_id').unique(),
-    /** Social profile links (admin-set; see src/lib/social.ts). Null = none. */
+    /** Social profile links, one per network (see src/lib/social.ts). Paid plans only on the public site. Null = none. */
     social: text('social', { mode: 'json' }).$type<SocialLinks>(),
     /** Google attributes (accessibility, ownership, …) from Outscraper's `about`. Import-only. */
     attributes: text('attributes', { mode: 'json' }).$type<ListingAttributes>(),
@@ -199,7 +200,7 @@ export type ListingChanges = Partial<
     | 'email'
     | 'description'
     | 'hours'
-    | 'socialUrl'
+    | 'social'
     | 'menuUrl'
     | 'bookingUrl'
     | 'logoR2Key'

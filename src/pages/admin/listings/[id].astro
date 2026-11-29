@@ -12,10 +12,8 @@ import { TIER_LABELS } from '../../../lib/plans';
 import { listingTraffic } from '../../../lib/traffic';
 import { dayRange } from '../../../lib/traffic-rules';
 import { adDay } from '../../../lib/ad-form';
-import { parseSocialForm, SOCIAL_NETWORKS } from '../../../lib/social';
 import { storiesForListing } from '../../../lib/stories';
 import { FREE_FEATURED_MONTHS } from '../../../lib/featured-rules';
-import type { SocialLinks } from '../../../db/schema';
 
 const { userId } = Astro.locals.auth();
 if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
@@ -38,7 +36,6 @@ let admin: AdminFields = {
   featuredUntil: listing?.featuredUntil ?? '',
   compPlus: !!listing?.compTier,
 };
-let social: SocialLinks | null = listing?.social ?? null;
 let errors: string[] = [];
 
 if (Astro.request.method === 'POST') {
@@ -55,16 +52,14 @@ if (Astro.request.method === 'POST') {
   } else {
     const parsed = parseListingForm(form, { categoryIds, townIds, allowSuggestions: false });
     const extra = parseAdminFields(form);
-    const links = parseSocialForm(form);
     values = parsed.values;
     admin = extra.values;
-    social = links.social;
-    errors = [...parsed.errors, ...extra.errors, ...links.errors];
+    errors = [...parsed.errors, ...extra.errors];
     if (!errors.length) {
       const owner = await resolveOwner(Astro, extra.values.owner);
       if ('error' in owner) errors = [owner.error];
       else {
-        const r = await saveAdminListing(listing?.id ?? null, parsed.values, { ...extra.values, ownerUserId: owner.id, social: links.social }, form, actor);
+        const r = await saveAdminListing(listing?.id ?? null, parsed.values, { ...extra.values, ownerUserId: owner.id }, form, actor);
         if ('error' in r) errors = [r.error];
         else {
           const msg = r.logoError ? `Saved, but the logo was not: ${r.logoError}` : isNew ? 'Business added.' : r.changed ? 'Saved.' : 'Nothing changed.';
@@ -132,15 +127,7 @@ const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' 
         <span class="mt-1 block text-xs font-normal text-slate-500">The owner must have a NewportHub account.</span>
       </label>
     </fieldset>
-    <fieldset slot="note" class="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
-      <legend class="px-1 text-sm font-semibold text-slate-700">Social profiles <span class="font-normal text-slate-500">(admin only; shown on the listing)</span></legend>
-      {SOCIAL_NETWORKS.map((n) => (
-        <label class={label}>{n.label}
-          <input name={`social_${n.key}`} value={social?.[n.key] ?? ''} maxlength="300" placeholder={`https://${n.hosts[0]}/…`} class={field} />
-        </label>
-      ))}
-      <p class="text-xs text-slate-500 sm:col-span-2">The Google link is added automatically from the imported Google place id.</p>
-    </fieldset>
+    <p slot="note" class="text-xs text-slate-500">The Google link is added automatically from the imported Google place id.</p>
     {listing?.logoR2Key && (
       <label slot="logo" class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" name="removeLogo" value="yes" /> Remove logo</label>
     )}

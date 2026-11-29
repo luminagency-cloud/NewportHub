@@ -7,7 +7,7 @@
  * The migration applies that in this order so the name "featured" is free before the
  * old top plan takes it. Do not map the old `featured` key onto the new Featured plan.
  */
-import type { Hours } from '../db/schema';
+import type { Hours, SocialLinks } from '../db/schema';
 
 export const TIERS = ['basic', 'plus', 'featured'] as const;
 export type Tier = (typeof TIERS)[number];
@@ -91,7 +91,7 @@ export function descriptionForSave(tier: Tier, submitted: string | null, stored:
 export interface PaidContent {
   description: string | null;
   hours: Hours | null;
-  socialUrl: string | null;
+  social: SocialLinks | null;
   menuUrl: string | null;
   bookingUrl: string | null;
 }
@@ -126,7 +126,7 @@ export function restrictPaidFields<T extends PaidContent>(tier: Tier, next: T, s
     ...next,
     description,
     hours: stored.hours,
-    socialUrl: stored.socialUrl,
+    social: stored.social,
     menuUrl: stored.menuUrl,
     bookingUrl: stored.bookingUrl,
   };

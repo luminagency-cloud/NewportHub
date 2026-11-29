@@ -57,24 +57,24 @@ test('Basic saves do not change hours or links', () => {
   const stored = {
     description: 'Short',
     hours: { Monday: [{ open: '09:00', close: '17:00' }] },
-    socialUrl: 'https://instagram.com/cafe',
+    social: { instagram: 'https://instagram.com/cafe' },
     menuUrl: 'https://example.com/menu',
     bookingUrl: 'https://example.com/book',
   };
   const next = restrictPaidFields(
     'basic',
-    { ...stored, description: 'Edited', hours: null, socialUrl: null, menuUrl: null, bookingUrl: null },
+    { ...stored, description: 'Edited', hours: null, social: null, menuUrl: null, bookingUrl: null },
     stored,
   );
   assert.equal(next.description, 'Edited');
   assert.deepEqual(next.hours, stored.hours);
-  assert.equal(next.socialUrl, stored.socialUrl);
+  assert.deepEqual(next.social, stored.social);
   assert.equal(next.menuUrl, stored.menuUrl);
   assert.equal(next.bookingUrl, stored.bookingUrl);
 
-  const paid = restrictPaidFields('plus', { ...stored, hours: null, socialUrl: null, menuUrl: null, bookingUrl: null }, stored);
+  const paid = restrictPaidFields('plus', { ...stored, hours: null, social: null, menuUrl: null, bookingUrl: null }, stored);
   assert.equal(paid.hours, null);
-  assert.equal(paid.socialUrl, null);
+  assert.equal(paid.social, null);
 });
 
 test('Basic can stay on its subcategory and cannot move onto a different one', () => {

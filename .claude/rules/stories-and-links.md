@@ -33,9 +33,11 @@ paths:
 ## Social and Google links
 
 - `listings.social` (JSON) holds Facebook, Instagram, TikTok, YouTube, LinkedIn, and X links, set by
-  the admin on `/admin/listings/<id>`. Each link must be on that network's hosts (`src/lib/social.ts`).
-  Owners cannot edit them yet. Like any admin edit, saving them writes `listing_changes`, so later
-  imports stop refreshing that listing's source fields.
+  the admin on `/admin/listings/<id>` or by a Plus or Featured owner on the listing form (owner changes
+  to a published listing wait for review). It is the only set of social links: `social_url` is unused
+  since migration 0021. Basic hides the links and keeps them. Each link must be on that network's hosts
+  (`src/lib/social.ts`). An admin save writes `listing_changes`, so later imports stop refreshing that
+  listing's source fields.
 - The Google link is built from `source_place_id` (Google Maps URLs, `query_place_id`). Rows whose
   id is Outscraper's `google_id` (`0x…:0x…`) get no Google link.
 - Clicks on these links count as traffic kind `social`.

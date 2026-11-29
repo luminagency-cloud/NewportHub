@@ -1,8 +1,9 @@
-import { STATUSES, TIERS, type Hours, type ListingChanges } from '../db/schema';
+import { STATUSES, TIERS, type Hours, type ListingChanges, type SocialLinks } from '../db/schema';
 import { isDay } from './featured-rules';
 import { hoursFromForm } from './hours-parse';
 import { normalizeText, PAID_DESCRIPTION_LIMIT } from './plans';
 import { slugify } from './slug';
+import { parseSocialForm } from './social';
 
 export interface ListingFormValues {
   name: string;
@@ -16,7 +17,7 @@ export interface ListingFormValues {
   email: string | null;
   description: string | null;
   hours: Hours | null;
-  socialUrl: string | null;
+  social: SocialLinks | null;
   menuUrl: string | null;
   bookingUrl: string | null;
 }
@@ -85,6 +86,9 @@ export function parseListingForm(
   const { hours, errors: hourErrors } = hoursFromForm(form);
   errors.push(...hourErrors);
 
+  const links = parseSocialForm(form);
+  errors.push(...links.errors);
+
   return {
     values: {
       name,
@@ -98,7 +102,7 @@ export function parseListingForm(
       email: email?.toLowerCase() ?? null,
       description: text(form, 'description', PAID_DESCRIPTION_LIMIT),
       hours,
-      socialUrl: httpUrl(text(form, 'socialUrl', 300), 'Social link', errors),
+      social: links.social,
       menuUrl: httpUrl(text(form, 'menuUrl', 300), 'Menu link', errors),
       bookingUrl: httpUrl(text(form, 'bookingUrl', 300), 'Booking link', errors),
     },
@@ -108,15 +112,19 @@ export function parseListingForm(
 
 const EDITABLE = [
   'name', 'categoryId', 'townId', 'address', 'phone', 'website', 'email', 'description', 'hours',
-  'socialUrl', 'menuUrl', 'bookingUrl', 'logoR2Key', 'photos',
+  'social', 'menuUrl', 'bookingUrl', 'logoR2Key', 'photos',
 ] as const;
+
+/** JSON with object keys sorted, so the same links or hours in another order are not a change. */
+const canonical = (value: unknown) =>
+  JSON.stringify(value ?? null, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 
 /** Only the fields that differ from the current listing. Empty object = nothing changed. */
 export function diffChanges(current: Record<string, unknown>, next: ListingChanges): ListingChanges {
   const out: Record<string, unknown> = {};
   for (const k of EDITABLE) {
     if (!(k in next)) continue;
-    if (JSON.stringify(current[k] ?? null) !== JSON.stringify(next[k] ?? null)) out[k] = next[k] ?? null;
+    if (canonical(current[k]) !== canonical(next[k])) out[k] = next[k] ?? null;
   }
   return out as ListingChanges;
 }
@@ -157,7 +165,7 @@ export function fieldChanges(current: Record<string, unknown>, next: Record<stri
   const out: Record<string, [unknown, unknown]> = {};
   for (const [k, v] of Object.entries(next)) {
     const before = current[k] ?? null;
-    if (JSON.stringify(before) !== JSON.stringify(v ?? null)) out[k] = [before, v ?? null];
+    if (canonical(before) !== canonical(v)) out[k] = [before, v ?? null];
   }
   return out;
 }

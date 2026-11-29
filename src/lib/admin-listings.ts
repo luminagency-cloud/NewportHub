@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { categories, claims, listingChanges, listings, pendingEdits, posts, slugRedirects, towns, type Listing, type ListingChanges, type SocialLinks } from '../db/schema';
+import { categories, claims, listingChanges, listings, pendingEdits, posts, slugRedirects, towns, type Listing, type ListingChanges } from '../db/schema';
 import { adDay } from './ad-form';
 import { hasLiveSubscription } from './billing';
 import { refreshBreakouts } from './categories';
@@ -130,7 +130,7 @@ type SaveResult = { id: number; changed: number; logoError?: string } | { error:
 export async function saveAdminListing(
   id: number | null,
   v: ListingFormValues,
-  a: AdminFields & { ownerUserId: string | null; social: SocialLinks | null },
+  a: AdminFields & { ownerUserId: string | null },
   form: FormData,
   actor: AdminActor,
 ): Promise<SaveResult> {
@@ -157,7 +157,6 @@ export async function saveAdminListing(
     // Free Featured end date: empty means six months from today (src/lib/featured-rules.ts).
     featuredUntil: featuredUntilOnSave({ tier, liveSubscription: live, input: a.featuredUntil, today: adDay() }),
     ownerUserId: a.ownerUserId,
-    social: a.social,
     ...(current && a.ownerUserId !== current.ownerUserId ? { claimedAt: a.ownerUserId ? new Date() : null } : {}),
   };
 

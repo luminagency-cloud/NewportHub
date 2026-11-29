@@ -53,7 +53,7 @@ const jsonLd = {
   geo: l.lat != null && l.lng != null ? { '@type': 'GeoCoordinates', latitude: l.lat, longitude: l.lng } : undefined,
   openingHoursSpecification: showHours ? toOpeningHoursSpec(l.hours) : undefined,
   amenityFeature: badges.length ? badges.map((name) => ({ '@type': 'LocationFeatureSpecification', name, value: true })) : undefined,
-  sameAs: showLinks ? [...(l.socialUrl ? [l.socialUrl] : []), ...socialEntries(l.social).map((e) => e.url)] : undefined,
+  sameAs: showLinks ? socialEntries(l.social).map((e) => e.url) : undefined,
 };
 // Escape "<" so listing text can never close the script tag.
 const jsonLdText = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
@@ -139,7 +139,6 @@ const { userId } = Astro.locals.auth();
             {profiles.map((p, i) => <>{i > 0 && ' · '}<a href={p.url} data-track="social" rel="nofollow noopener" target="_blank" class="text-sky-700 hover:underline">{p.label}</a></>)}
           </p>
         )}
-        {showLinks && l.socialUrl && <p><span class="block text-slate-500">Social</span><a href={l.socialUrl} rel="noopener" target="_blank" class="break-all text-sky-700 hover:underline">{l.socialUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></p>}
         {showLinks && l.menuUrl && <p><span class="block text-slate-500">Menu</span><a href={l.menuUrl} rel="noopener" target="_blank" class="break-all text-sky-700 hover:underline">View menu</a></p>}
         {showLinks && l.bookingUrl && <p><span class="block text-slate-500">Booking</span><a href={l.bookingUrl} rel="noopener" target="_blank" class="break-all text-sky-700 hover:underline">Book</a></p>}
       </aside>

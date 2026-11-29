@@ -82,6 +82,24 @@ test('0017 keeps redirects, stats, claims, and edits while renaming tiers', () =
   assert.equal(inserted.tier, 'basic');
 });
 
+test('0021 moves single social links into their network without replacing one already set', () => {
+  const db = freshDatabase();
+  for (const name of migrationFiles('0020_post_submissions.sql').filter((n) => n > '0016_story_about.sql')) applyMigration(db, name);
+  db.exec(`
+    UPDATE listings SET social_url = 'http://www.Facebook.com/harbor/' WHERE id = 1;
+    UPDATE listings SET social_url = 'https://instagram.com/new', social = '{"instagram":"https://instagram.com/kept"}' WHERE id = 2;
+    UPDATE listings SET social_url = 'https://twitter.com/top', social = '{"facebook":"https://facebook.com/top"}' WHERE id = 3;
+    UPDATE listings SET social_url = 'https://notfacebook.com/story' WHERE id = 4;
+  `);
+  applyMigration(db, '0021_merge_social_links.sql');
+  assert.deepEqual((db.prepare('SELECT social FROM listings ORDER BY id').all() as { social: string | null }[]).map((r) => r.social && JSON.parse(r.social)), [
+    { facebook: 'https://www.Facebook.com/harbor' },
+    { instagram: 'https://instagram.com/kept' },
+    { facebook: 'https://facebook.com/top', x: 'https://twitter.com/top' },
+    null,
+  ]);
+});
+
 test('the 0017 rollback restores the old plan names, and redo brings the new ones back', () => {
   const db = freshDatabase();
   const tiers = () => rows(db, 'SELECT tier FROM listings ORDER BY id');

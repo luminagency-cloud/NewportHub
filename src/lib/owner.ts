@@ -11,17 +11,17 @@ import { categoryForTier, isPaid, restrictPaidFields, type PaidContent } from '.
 import { slugify } from './slug';
 import { matchingEmail } from './verify';
 
-const emptyPaid = (): PaidContent => ({ description: null, hours: null, socialUrl: null, menuUrl: null, bookingUrl: null });
+const emptyPaid = (): PaidContent => ({ description: null, hours: null, social: null, menuUrl: null, bookingUrl: null });
 
 async function categoryParents() {
   const rows = await db().select({ id: categories.id, parentId: categories.parentId }).from(categories);
   return new Map(rows.map((r) => [r.id, r.parentId]));
 }
 
-const paidOf = (l: Pick<Listing, 'description' | 'hours' | 'socialUrl' | 'menuUrl' | 'bookingUrl'>): PaidContent => ({
+const paidOf = (l: Pick<Listing, 'description' | 'hours' | 'social' | 'menuUrl' | 'bookingUrl'>): PaidContent => ({
   description: l.description,
   hours: l.hours,
-  socialUrl: l.socialUrl,
+  social: l.social,
   menuUrl: l.menuUrl,
   bookingUrl: l.bookingUrl,
 });

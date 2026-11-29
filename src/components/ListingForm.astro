@@ -1,5 +1,6 @@
 ---
-import { WEEKDAYS, type Hours } from '../db/schema';
+import { WEEKDAYS, type Hours, type SocialLinks } from '../db/schema';
+import { SOCIAL_NETWORKS } from '../lib/social';
 import { formatDay } from '../lib/hours-parse';
 import { BASIC_DESCRIPTION_LIMIT, PAID_DESCRIPTION_LIMIT, publicDescription } from '../lib/plans';
 import CategorySelect, { type CategoryGroup } from './CategorySelect.astro';
@@ -19,7 +20,7 @@ interface Props {
     email?: string | null;
     description?: string | null;
     hours?: Hours | null;
-    socialUrl?: string | null;
+    social?: SocialLinks | null;
     menuUrl?: string | null;
     bookingUrl?: string | null;
   };
@@ -148,8 +149,15 @@ const townNew = allowSuggestions && !!values.suggestedTown;
       Social, menu, and booking links are {planHref ? <a href={planHref} class="font-medium text-sky-700 hover:underline">Available on Plus</a> : 'Available on Plus'}.
     </p>
   ) : (
-    <div class="grid gap-5 sm:grid-cols-3">
-      <label class={label}>Social link <span class={optional}>(optional)</span><input name="socialUrl" type="text" inputmode="url" maxlength="300" placeholder="https://" value={values.socialUrl ?? ''} class={input} /></label>
+    <fieldset>
+      <legend class={label}>Social profiles <span class={optional}>(optional)</span></legend>
+      <div class="mt-2 grid gap-3 sm:grid-cols-2">
+        {SOCIAL_NETWORKS.map((n) => (
+          <label class={label}>{n.label}<input name={`social_${n.key}`} type="text" inputmode="url" maxlength="300" placeholder={`https://${n.hosts[0]}/…`} value={values.social?.[n.key] ?? ''} class={input} /></label>
+        ))}
+      </div>
+    </fieldset>
+    <div class="grid gap-5 sm:grid-cols-2">
       <label class={label}>Menu link <span class={optional}>(optional)</span><input name="menuUrl" type="text" inputmode="url" maxlength="300" placeholder="https://" value={values.menuUrl ?? ''} class={input} /></label>
       <label class={label}>Booking link <span class={optional}>(optional)</span><input name="bookingUrl" type="text" inputmode="url" maxlength="300" placeholder="https://" value={values.bookingUrl ?? ''} class={input} /></label>
     </div>

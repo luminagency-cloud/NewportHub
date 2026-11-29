@@ -1,4 +1,6 @@
 ---
+import { socialEntries } from '../../lib/social';
+import type { SocialLinks } from '../../db/schema';
 // Middleware returns 404 here for anyone not in ADMIN_USER_IDS; the page checks again so it never relies on that alone.
 import { clerkClient } from '@clerk/astro/server';
 import Base from '../../layouts/Base.astro';
@@ -57,7 +59,7 @@ const hoursText = (h: Hours | null | undefined) =>
   h ? WEEKDAYS.filter((d) => d in h).map((d) => `${d.slice(0, 3)} ${formatDay(h[d])}`).join(' · ') : '';
 const FIELD_LABELS: Record<keyof ListingChanges, string> = {
   name: 'Name', categoryId: 'Category', townId: 'Town', address: 'Address', phone: 'Phone', website: 'Website',
-  email: 'Email', description: 'Description', hours: 'Hours', socialUrl: 'Social link', menuUrl: 'Menu link',
+  email: 'Email', description: 'Description', hours: 'Hours', social: 'Social profiles', menuUrl: 'Menu link',
   bookingUrl: 'Booking link', logoR2Key: 'Cover photo', photos: 'More photos',
 };
 function show(field: keyof ListingChanges, value: unknown): string {
@@ -66,6 +68,7 @@ function show(field: keyof ListingChanges, value: unknown): string {
   if (field === 'townId') return townName.get(value as number) ?? `#${value}`;
   if (field === 'hours') return hoursText(value as Hours);
   if (field === 'photos') return Array.isArray(value) && value.length ? `${value.length} photo${value.length === 1 ? '' : 's'}` : '—';
+  if (field === 'social') return socialEntries(value as SocialLinks).map((e) => `${e.label}: ${e.url}`).join('\n') || '—';
   return String(value);
 }
 

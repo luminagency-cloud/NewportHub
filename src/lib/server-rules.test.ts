@@ -44,8 +44,8 @@ test('an admin photo change carries into a waiting owner edit', async () => {
   `);
   const form = new FormData();
   form.append('removePhoto', 'a');
-  const values = { name: 'Pics', categoryId: 1, townId: 1, suggestedCategory: null, suggestedTown: null, address: null, phone: null, website: null, email: null, description: null, hours: null, socialUrl: null, menuUrl: null, bookingUrl: null };
-  const admin = { status: 'published' as const, tier: 'plus' as const, slug: 'pics', owner: '', featuredUntil: '', compPlus: false, ownerUserId: null, social: null };
+  const values = { name: 'Pics', categoryId: 1, townId: 1, suggestedCategory: null, suggestedTown: null, address: null, phone: null, website: null, email: null, description: null, hours: null, social: null, menuUrl: null, bookingUrl: null };
+  const admin = { status: 'published' as const, tier: 'plus' as const, slug: 'pics', owner: '', featuredUntil: '', compPlus: false, ownerUserId: null };
   await saveAdminListing(3, values, admin, form, { id: 'admin', email: 'admin@example.com' });
   await approveEdit(1, 'admin');
   assert.equal(one('SELECT photos FROM listings WHERE id = 3').photos, '["b","c"]');
