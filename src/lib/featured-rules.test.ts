@@ -23,8 +23,8 @@ test('admin save: date only on a free Featured plan', () => {
   assert.equal(featuredUntilOnSave({ tier: 'featured', liveSubscription: false, input: '', today }), '2027-05-28');
   assert.equal(featuredUntilOnSave({ tier: 'featured', liveSubscription: false, input: '2027-01-31', today }), '2027-01-31');
   assert.equal(featuredUntilOnSave({ tier: 'featured', liveSubscription: true, input: '2027-01-31', today }), null);
-  assert.equal(featuredUntilOnSave({ tier: 'free', liveSubscription: false, input: '2027-01-31', today }), null);
-  assert.equal(featuredUntilOnSave({ tier: 'premium', liveSubscription: false, input: '', today }), null);
+  assert.equal(featuredUntilOnSave({ tier: 'basic', liveSubscription: false, input: '2027-01-31', today }), null);
+  assert.equal(featuredUntilOnSave({ tier: 'plus', liveSubscription: false, input: '', today }), null);
 });
 
 test('daily job ends a free Featured plan the day after its last day', () => {
@@ -33,5 +33,5 @@ test('daily job ends a free Featured plan the day after its last day', () => {
   assert.equal(freeFeaturedEnded(l, '2027-05-29'), true);
   assert.equal(freeFeaturedEnded({ ...l, liveSubscription: true }, '2027-06-01'), false);
   assert.equal(freeFeaturedEnded({ ...l, featuredUntil: null }, '2027-06-01'), false);
-  assert.equal(freeFeaturedEnded({ ...l, tier: 'free' }, '2027-06-01'), false);
+  assert.equal(freeFeaturedEnded({ ...l, tier: 'basic' }, '2027-06-01'), false);
 });

@@ -1,17 +1,15 @@
 ---
 import Base from '../layouts/Base.astro';
 import SearchForm from '../components/SearchForm.astro';
-import ListingCard from '../components/ListingCard.astro';
 import BannerAd from '../components/BannerAd.astro';
 import CategoryIcon from '../components/CategoryIcon.astro';
 import StoryCard from '../components/StoryCard.astro';
 import { HERO_PHOTO, TOWN_PHOTOS } from '../data/photos';
-import { allTowns, categoryTree, publishedStories, searchListings } from '../lib/queries';
+import { allTowns, categoryTree, publishedStories } from '../lib/queries';
 
-const [tree, towns, top, latestStories] = await Promise.all([categoryTree(), allTowns(), searchListings({}), publishedStories(4)]);
+const [tree, towns, latestStories] = await Promise.all([categoryTree(), allTowns(), publishedStories(4)]);
 // Every category with listings gets the same weight, alphabetically: this is a full directory.
 const places = tree.filter((p) => p.total > 0);
-const spotlight = top.rows.filter((l) => l.tier !== 'free').slice(0, 6);
 const credits = [HERO_PHOTO, ...towns.flatMap((t) => TOWN_PHOTOS[t.slug] ?? [])];
 const heading = 'text-3xl font-extrabold sm:text-4xl';
 ---
@@ -32,12 +30,6 @@ const heading = 'text-3xl font-extrabold sm:text-4xl';
 
   <BannerAd placement="home_top" class="mb-8" />
 
-  {spotlight.length > 0 && (
-    <section class="mb-14">
-      <h2 class={`mb-5 ${heading}`}>Featured businesses</h2>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{spotlight.map((l) => <ListingCard listing={l} />)}</div>
-    </section>
-  )}
 
   <section id="places" class="mb-14 mt-4">
     <h2 class={`mb-5 ${heading}`}>Find a place</h2>
