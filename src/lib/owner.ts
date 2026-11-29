@@ -24,7 +24,7 @@ export async function accountOverview(userId: string) {
         id: listings.id, slug: listings.slug, name: listings.name, status: listings.status, tier: listings.tier,
         stripeCustomerId: listings.stripeCustomerId, stripeSubscriptionId: listings.stripeSubscriptionId,
         subscriptionStatus: listings.subscriptionStatus, currentPeriodEnd: listings.currentPeriodEnd,
-        cancelAtPeriodEnd: listings.cancelAtPeriodEnd,
+        cancelAtPeriodEnd: listings.cancelAtPeriodEnd, featuredUntil: listings.featuredUntil,
       })
       .from(listings)
       .where(eq(listings.ownerUserId, userId))

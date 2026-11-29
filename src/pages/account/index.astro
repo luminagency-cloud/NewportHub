@@ -31,6 +31,7 @@ const tierName = { free: 'Free', featured: 'Featured', premium: 'Premium' } as c
 const fmtDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 /** One line about the plan, from the subscription state Stripe last sent us. */
 function planNote(l: (typeof owned)[number]): string | null {
+  if (l.tier === 'featured' && l.featuredUntil && !hasLiveSubscription(l)) return `Free through ${fmtDate(new Date(`${l.featuredUntil}T12:00:00Z`))}.`;
   if (!l.stripeSubscriptionId || !l.subscriptionStatus) return null;
   if (l.subscriptionStatus === 'past_due' || l.subscriptionStatus === 'unpaid') return 'Payment failed: update your card in Manage billing to restore your plan.';
   if (l.subscriptionStatus === 'canceled') return 'Plan ended.';

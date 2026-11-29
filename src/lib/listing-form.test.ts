@@ -36,6 +36,8 @@ test('admin fields: status, plan, slug, owner', () => {
   assert.equal(parseAdminFields(f({ status: 'gone', tier: 'free' })).errors.length, 1);
   assert.equal(parseAdminFields(f({ status: 'published', tier: 'free', owner: 'bob' })).errors.length, 1);
   assert.deepEqual(parseAdminFields(f({ status: 'published', tier: 'free', owner: 'user_2abc' })).errors, []);
+  assert.equal(parseAdminFields(f({ status: 'published', tier: 'featured', featuredUntil: '2027-05-28' })).values.featuredUntil, '2027-05-28');
+  assert.equal(parseAdminFields(f({ status: 'published', tier: 'featured', featuredUntil: '2027-02-30' })).errors.length, 1);
 });
 
 test('fieldChanges lists before and after', () => {

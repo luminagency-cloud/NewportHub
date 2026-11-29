@@ -172,6 +172,8 @@ export async function syncSubscription(subscriptionId: string, hint?: { listingI
       subscriptionStatus: sub.status,
       currentPeriodEnd: periodEnds.length ? new Date(Math.max(...periodEnds) * 1000) : null,
       cancelAtPeriodEnd: !!sub.cancel_at_period_end,
+      // Paid now (or the subscription ended): no free Featured end date applies any more.
+      featuredUntil: null,
       updatedAt: new Date(),
     })
     .where(eq(listings.id, listing.id));

@@ -66,6 +66,9 @@ src/lib/listing-form.ts        shared listing form validation + diffChanges()
 src/lib/media.ts               logo upload to R2 (magic-byte check, PNG/JPEG/WebP, 1 MB)
 src/lib/billing.ts             Stripe: checkout, portal, webhook verify + handlers, syncSubscription()
 src/lib/billing-tier.ts        pure subscription → tier rules (unit-tested)
+src/lib/featured-rules.ts      pure: free Featured end date (six months) and when it ends (unit-tested)
+src/lib/featured.ts            endFreeFeatured(): daily job that puts expired free Featured listings back on free
+src/worker.ts                  Worker entry (`main`): Astro's fetch handler plus the daily Cron Trigger (`scheduled`)
 src/pages/api/stripe/webhook.ts  Stripe webhook (signature-verified)
 src/pages/account/listings/[id]/upgrade.ts  POST → Stripe Checkout (subscription mode)
 src/pages/account/billing/index.ts          POST → Stripe customer portal
@@ -203,6 +206,15 @@ scripts/outscraper-queries.ts  prints Outscraper queries (search terms × servic
   (`tierForSubscription`): `active`/`trialing` on a configured price → that tier, anything else →
   `free`. So late, duplicate, or out-of-order events still end correct. `invoice.payment_failed`
   downgrades at once; a successful retry restores the tier through `customer.subscription.updated`.
+- **Free Featured** (owners whose story is approved, LA-325): the admin sets plan `featured` by hand on
+  a listing with no Stripe subscription. `featured_until` is its last day (YYYY-MM-DD, New York,
+  inclusive); left empty on save it becomes six months from today (`FREE_FEATURED_MONTHS`). The
+  Cron Trigger in `wrangler.toml` (daily 10:00 UTC) runs `src/worker.ts` → `endFreeFeatured()`,
+  which sets the plan back to `free` the morning after and logs it in `listing_changes` as user
+  `system`. A live subscription means Stripe owns the plan: no end date, never reset by the job, and
+  every Stripe sync clears `featured_until`. Run the job locally after a build: `npx wrangler dev
+  --test-scheduled`, then `curl -X POST -H 'content-type: application/json' -d '{"cron":"0 10 * * *"}'
+  'http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=newporthub'`.
 - **Never delete or unpublish a listing for billing reasons.** Billing only changes `tier` and the
   `stripe_*` / `subscription_status` / `current_period_end` / `cancel_at_period_end` columns.
 - Response codes: 400 bad signature, 500 handler error (Stripe retries), 200 applied or ignored,

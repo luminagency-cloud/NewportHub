@@ -1,4 +1,5 @@
 import { STATUSES, TIERS, type Hours, type ListingChanges } from '../db/schema';
+import { isDay } from './featured-rules';
 import { hoursFromForm } from './hours-parse';
 import { slugify } from './slug';
 
@@ -113,6 +114,8 @@ export interface AdminFields {
   slug: string;
   /** Raw owner field: a Clerk user id (user_…), an email address, or empty for no owner. */
   owner: string;
+  /** Free Featured last day (YYYY-MM-DD) or empty. Only used on a featured listing with no live subscription. */
+  featuredUntil: string;
 }
 
 /** The admin-only fields of the admin listing form (owner lookup happens in the page). */
@@ -128,7 +131,9 @@ export function parseAdminFields(form: FormData): { values: AdminFields; errors:
   const owner = String(form.get('owner') ?? '').trim();
   if (owner && !/^user_[A-Za-z0-9]+$/.test(owner) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner))
     errors.push('Owner must be an email address or a Clerk user id (user_…), or empty.');
-  return { values: { status, tier, slug, owner }, errors };
+  const featuredUntil = String(form.get('featuredUntil') ?? '').trim();
+  if (featuredUntil && !isDay(featuredUntil)) errors.push('The free Featured end date must be a date.');
+  return { values: { status, tier, slug, owner, featuredUntil }, errors };
 }
 
 /** field → [before, after] for every key whose value differs (compared as JSON). */

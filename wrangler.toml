@@ -3,7 +3,8 @@
 name = "newporthub"
 compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
-main = "@astrojs/cloudflare/entrypoints/server"
+# Our own entry: Astro's fetch handler plus the Cron Trigger below (src/worker.ts).
+main = "./src/worker.ts"
 
 # Workers Custom Domain: `wrangler deploy` creates the DNS record and certificate for this
 # hostname in the newporthub.com zone. Do not add A/CNAME records for it by hand.
@@ -22,3 +23,7 @@ migrations_dir = "drizzle/migrations"
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "newporthub-media"
+
+# Daily at 10:00 UTC (5 or 6 AM in Newport): free Featured plans past their last day go back to free.
+[triggers]
+crons = ["0 10 * * *"]

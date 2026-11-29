@@ -13,6 +13,7 @@ import { dayRange } from '../../../lib/traffic-rules';
 import { adDay } from '../../../lib/ad-form';
 import { parseSocialForm, SOCIAL_NETWORKS } from '../../../lib/social';
 import { storiesForListing } from '../../../lib/stories';
+import { FREE_FEATURED_MONTHS } from '../../../lib/featured-rules';
 import type { SocialLinks } from '../../../db/schema';
 
 const { userId } = Astro.locals.auth();
@@ -33,6 +34,7 @@ let admin: AdminFields = {
   tier: listing?.tier ?? 'free',
   slug: listing?.slug ?? '',
   owner: (await userEmail(Astro, listing?.ownerUserId ?? null)) ?? listing?.ownerUserId ?? '',
+  featuredUntil: listing?.featuredUntil ?? '',
 };
 let social: SocialLinks | null = listing?.social ?? null;
 let errors: string[] = [];
@@ -108,6 +110,10 @@ const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' 
           {TIERS.map((t) => <option value={t} selected={t === admin.tier}>{t}</option>)}
         </select>
         {liveSub && <span class="mt-1 block text-xs font-normal text-amber-800">Has a Stripe subscription ({listing!.subscriptionStatus}). The next Stripe event resets the plan to match it.</span>}
+      </label>
+      <label class={label}>Free Featured through <span class="font-normal text-slate-500">(featured plan without Stripe only)</span>
+        <input type="date" name="featuredUntil" value={admin.featuredUntil} class={field} />
+        <span class="mt-1 block text-xs font-normal text-slate-500">Empty = {FREE_FEATURED_MONTHS} months from today. The plan goes back to free the morning after this day.</span>
       </label>
       <label class={label}>URL name <span class="font-normal text-slate-500">(/listing/…; empty = from the name)</span>
         <input name="slug" value={admin.slug} maxlength="120" class={field} />

@@ -1,8 +1,11 @@
 import { and, asc, count, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { categories, claims, listingChanges, listings, pendingEdits, slugRedirects, towns, type Listing, type SocialLinks } from '../db/schema';
+import { adDay } from './ad-form';
+import { hasLiveSubscription } from './billing';
 import { refreshBreakouts } from './categories';
 import { db } from './db';
+import { featuredUntilOnSave } from './featured-rules';
 import { fieldChanges, type AdminFields, type ListingFormValues } from './listing-form';
 import { deleteMedia, uploadLogo } from './media';
 import { slugify } from './slug';
@@ -143,6 +146,8 @@ export async function saveAdminListing(
     slug,
     status: a.status,
     tier: a.tier,
+    // Free Featured end date: empty means six months from today (src/lib/featured-rules.ts).
+    featuredUntil: featuredUntilOnSave({ tier: a.tier, liveSubscription: !!current && hasLiveSubscription(current), input: a.featuredUntil, today: adDay() }),
     ownerUserId: a.ownerUserId,
     social: a.social,
     ...(current && a.ownerUserId !== current.ownerUserId ? { claimedAt: a.ownerUserId ? new Date() : null } : {}),
