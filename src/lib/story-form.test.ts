@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateToDay, dayToDate, paragraphs, parseListingRef, parseStoryForm } from './story-form.ts';
+import { aboutUpdate, dateToDay, dayToDate, paragraphs, parseListingRef, parseStoryForm } from './story-form.ts';
 
 const form = (fields: Record<string, string>) => {
   const f = new FormData();
@@ -49,4 +49,27 @@ test('paragraphs splits on blank lines only', () => {
 test('approval day round-trips without shifting', () => {
   assert.equal(dateToDay(dayToDate('2026-11-20')), '2026-11-20');
   assert.equal(dateToDay(null), null);
+});
+
+test('parseStoryForm keeps the About blurb, empty as null', () => {
+  assert.equal(parseStoryForm(form({ ...base, status: 'draft' })).values.about, null);
+  assert.equal(parseStoryForm(form({ ...base, status: 'draft', about: ' Family bakery since 1987. ' })).values.about, 'Family bakery since 1987.');
+});
+
+test('aboutUpdate: the blurb replaces an unclaimed description when the story goes live or the blurb changes', () => {
+  const unclaimed = { claimed: false, description: 'Old text' };
+  const live = (about: string | null) => ({ live: true, about });
+  // Goes live with a blurb.
+  assert.equal(aboutUpdate({ before: null, after: live('New'), listing: unclaimed }), 'replace');
+  assert.equal(aboutUpdate({ before: { live: false, about: 'New' }, after: live('New'), listing: unclaimed }), 'replace');
+  // Blurb changed on a live story.
+  assert.equal(aboutUpdate({ before: live('Old blurb'), after: live('New'), listing: unclaimed }), 'replace');
+  // Re-saved with the same blurb: a later edit of the description stays.
+  assert.equal(aboutUpdate({ before: live('New'), after: live('New'), listing: unclaimed }), null);
+  // Not live, no blurb, or already the description.
+  assert.equal(aboutUpdate({ before: null, after: { live: false, about: 'New' }, listing: unclaimed }), null);
+  assert.equal(aboutUpdate({ before: null, after: live(null), listing: unclaimed }), null);
+  assert.equal(aboutUpdate({ before: null, after: live('Old text'), listing: unclaimed }), null);
+  // Claimed listings keep the owner's text.
+  assert.equal(aboutUpdate({ before: null, after: live('New'), listing: { claimed: true, description: 'Owner text' } }), 'claimed');
 });

@@ -272,6 +272,8 @@ export const stories = sqliteTable(
     /** Plain text. Blank lines separate paragraphs. */
     body: text('body').notNull(),
     pullQuote: text('pull_quote'),
+    /** Approved About blurb. When the story goes live it becomes an unclaimed listing's description (LA-361). */
+    about: text('about'),
     /** Who was interviewed, as shown on the page, e.g. "Jane Smith, owner". */
     interviewee: text('interviewee'),
     /** Editorial series name (free text until the series is named). */

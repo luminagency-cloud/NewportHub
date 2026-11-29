@@ -11,6 +11,8 @@ export interface StoryFormValues {
   summary: string;
   body: string;
   pullQuote: string | null;
+  /** Approved About blurb; replaces an unclaimed listing's description when the story goes live. */
+  about: string | null;
   interviewee: string | null;
   series: string | null;
   sourceInterviewId: string | null;
@@ -26,6 +28,9 @@ const text = (form: FormData, key: string, max: number) => {
 };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Same limit as the listing description, which the blurb replaces. */
+export const ABOUT_MAX = 2000;
 
 export function parseStoryForm(form: FormData): { values: StoryFormValues; errors: string[] } {
   const errors: string[] = [];
@@ -59,6 +64,7 @@ export function parseStoryForm(form: FormData): { values: StoryFormValues; error
       summary,
       body,
       pullQuote: text(form, 'pullQuote', 500),
+      about: text(form, 'about', ABOUT_MAX),
       interviewee: text(form, 'interviewee', 120),
       series: text(form, 'series', 80),
       sourceInterviewId: text(form, 'sourceInterviewId', 100),
@@ -90,3 +96,20 @@ export function paragraphs(body: string): string[] {
 /** Date input value (YYYY-MM-DD) ↔ timestamp at noon UTC, so the day never shifts across time zones. */
 export const dayToDate = (day: string) => new Date(`${day}T12:00:00Z`);
 export const dateToDay = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+
+/**
+ * Whether a story save should write the About blurb into the listing description (LA-361). Only when
+ * the save makes the story live or changes the blurb on a live story, so re-saving a story for other
+ * reasons never undoes a later edit of the description. Claimed listings keep their owner's text.
+ */
+export function aboutUpdate(o: {
+  before: { live: boolean; about: string | null } | null;
+  after: { live: boolean; about: string | null };
+  listing: { claimed: boolean; description: string | null };
+}): 'replace' | 'claimed' | null {
+  const { before, after, listing } = o;
+  if (!after.live || !after.about) return null;
+  if (before?.live && before.about === after.about) return null;
+  if (listing.description === after.about) return null;
+  return listing.claimed ? 'claimed' : 'replace';
+}

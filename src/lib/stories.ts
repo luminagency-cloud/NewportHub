@@ -1,9 +1,9 @@
 /** Owner stories: admin reads and writes. Public reads are in queries.ts. */
-import { and, desc, eq, ne } from 'drizzle-orm';
-import { listings, stories, towns } from '../db/schema';
+import { and, desc, eq, isNull, ne } from 'drizzle-orm';
+import { listingChanges, listings, stories, towns } from '../db/schema';
 import { db } from './db';
 import { slugify } from './slug';
-import { dayToDate, parseListingRef, type StoryFormValues } from './story-form';
+import { aboutUpdate, dayToDate, parseListingRef, type StoryFormValues } from './story-form';
 
 /** Every story, newest change first, with its business. */
 export async function adminStories() {
@@ -44,7 +44,10 @@ export async function findListing(ref: string) {
   if (!r) return undefined;
   return (
     await db()
-      .select({ id: listings.id, name: listings.name, slug: listings.slug, status: listings.status, townName: towns.name })
+      .select({
+        id: listings.id, name: listings.name, slug: listings.slug, status: listings.status, townName: towns.name,
+        ownerUserId: listings.ownerUserId, description: listings.description,
+      })
       .from(listings)
       .leftJoin(towns, eq(listings.townId, towns.id))
       .where('id' in r ? eq(listings.id, r.id) : eq(listings.slug, r.slug))
@@ -64,11 +67,21 @@ async function freeSlug(base: string) {
   return slug;
 }
 
+/** Live = published, approved by the owner, and its listing published (the public pages' rule). */
+const isLive = (s: { status: string; ownerApprovedAt: Date | null }, listingStatus: string) =>
+  s.status === 'published' && !!s.ownerApprovedAt && listingStatus === 'published';
+
 /**
  * Create (id null) or update a story. The URL name defaults to the business name. `publishedAt` is
- * set the first time the story goes live and kept after that.
+ * set the first time the story goes live and kept after that. When the save makes the story live or
+ * changes its About blurb while live, the blurb becomes an unclaimed listing's description, logged in
+ * listing_changes (LA-361). `about` says what happened to the description.
  */
-export async function saveStory(id: number | null, v: StoryFormValues): Promise<{ id: number } | { error: string }> {
+export async function saveStory(
+  id: number | null,
+  v: StoryFormValues,
+  actor: { id: string; email: string },
+): Promise<{ id: number; about: 'replaced' | 'claimed' | null } | { error: string }> {
   const current = id ? (await db().select().from(stories).where(eq(stories.id, id)).limit(1))[0] : undefined;
   if (id && !current) return { error: 'That story no longer exists.' };
   const listing = await findListing(v.listingRef);
@@ -86,6 +99,7 @@ export async function saveStory(id: number | null, v: StoryFormValues): Promise<
     summary: v.summary,
     body: v.body,
     pullQuote: v.pullQuote,
+    about: v.about,
     interviewee: v.interviewee,
     series: v.series,
     sourceInterviewId: v.sourceInterviewId,
@@ -94,12 +108,36 @@ export async function saveStory(id: number | null, v: StoryFormValues): Promise<
     publishedAt: current?.publishedAt ?? (v.status === 'published' ? now : null),
     updatedAt: now,
   };
+  // The story as it was, judged on the same listing (moving a story to another business counts as new).
+  const before = current && current.listingId === listing.id ? { live: isLive(current, listing.status), about: current.about } : null;
+  const update = aboutUpdate({
+    before,
+    after: { live: isLive(fields, listing.status), about: v.about },
+    listing: { claimed: !!listing.ownerUserId, description: listing.description },
+  });
+
+  let storyId: number;
   if (current) {
     await db().update(stories).set(fields).where(eq(stories.id, current.id));
-    return { id: current.id };
+    storyId = current.id;
+  } else {
+    const [row] = await db().insert(stories).values(fields).returning({ id: stories.id });
+    storyId = row!.id;
   }
-  const [row] = await db().insert(stories).values(fields).returning({ id: stories.id });
-  return { id: row!.id };
+  if (update !== 'replace') return { id: storyId, about: update === 'claimed' ? 'claimed' : null };
+
+  // Conditional on the listing still being unclaimed, so a claim approved meanwhile keeps the owner's text.
+  const done = await db()
+    .update(listings)
+    .set({ description: v.about, updatedAt: now })
+    .where(and(eq(listings.id, listing.id), isNull(listings.ownerUserId)))
+    .returning({ id: listings.id });
+  if (!done.length) return { id: storyId, about: 'claimed' };
+  await db().insert(listingChanges).values({
+    listingId: listing.id, userId: actor.id, userEmail: actor.email, action: 'story about blurb',
+    changes: { description: [listing.description, v.about] },
+  });
+  return { id: storyId, about: 'replaced' };
 }
 
 export async function deleteStory(id: number): Promise<boolean> {

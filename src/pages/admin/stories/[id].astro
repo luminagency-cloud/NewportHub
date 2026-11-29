@@ -2,9 +2,9 @@
 // Write (/admin/stories/new[?listing=<slug>]) or edit (/admin/stories/<id>) an owner story. Changes go live at once.
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
-import { isAdmin } from '../../../lib/auth';
+import { isAdmin, sessionUser } from '../../../lib/auth';
 import { adminStory, deleteStory, findListing, saveStory } from '../../../lib/stories';
-import { dateToDay, parseStoryForm, type StoryFormValues } from '../../../lib/story-form';
+import { ABOUT_MAX, dateToDay, parseStoryForm, type StoryFormValues } from '../../../lib/story-form';
 import { STORY_STATUSES } from '../../../db/schema';
 
 const { userId } = Astro.locals.auth();
@@ -33,9 +33,14 @@ if (Astro.request.method === 'POST') {
     values = parsed.values;
     errors = parsed.errors;
     if (!errors.length) {
-      const r = await saveStory(story?.id ?? null, parsed.values);
+      const user = (await sessionUser(Astro))!;
+      const r = await saveStory(story?.id ?? null, parsed.values, { id: user.id, email: user.email });
       if ('error' in r) errors = [r.error];
-      else return Astro.redirect(`/admin/stories/${r.id}?msg=${encodeURIComponent(isNew ? 'Story saved.' : 'Saved.')}`, 303);
+      else {
+        const about = r.about === 'replaced' ? ' The business description is now the About blurb.'
+          : r.about === 'claimed' ? ' The business is claimed, so its description was not changed: the owner edits it.' : '';
+        return Astro.redirect(`/admin/stories/${r.id}?msg=${encodeURIComponent((isNew ? 'Story saved.' : 'Saved.') + about)}`, 303);
+      }
     }
   }
 }
@@ -91,6 +96,10 @@ const hint = 'font-normal text-slate-500';
         <input name="interviewee" maxlength="120" value={values.interviewee ?? ''} class={field} />
       </label>
     </div>
+    <label class={label}>About blurb <span class={hint}>(the owner-approved About text; optional)</span>
+      <textarea name="about" maxlength={ABOUT_MAX} rows="4" class={field}>{values.about ?? ''}</textarea>
+      <span class="mt-1 block text-xs font-normal text-slate-500">When the story goes live, or this changes while it is live, it replaces the business description on an unclaimed listing. Claimed listings keep their owner's text.</span>
+    </label>
 
     <fieldset class="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
       <legend class="px-1 text-sm font-semibold text-slate-700">Publishing</legend>
