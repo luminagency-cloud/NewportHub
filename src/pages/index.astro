@@ -4,10 +4,16 @@ import SearchForm from '../components/SearchForm.astro';
 import BannerAd from '../components/BannerAd.astro';
 import CategoryIcon from '../components/CategoryIcon.astro';
 import StoryCard from '../components/StoryCard.astro';
+import EventRow from '../components/EventRow.astro';
+import DealItem from '../components/DealItem.astro';
+import { homePosts } from '../lib/posts';
 import { HERO_PHOTO, TOWN_PHOTOS } from '../data/photos';
 import { allTowns, categoryTree, publishedStories } from '../lib/queries';
 
-const [tree, towns, latestStories] = await Promise.all([categoryTree(), allTowns(), publishedStories(4)]);
+const [tree, towns, latestStories, { events, deals }] = await Promise.all([categoryTree(), allTowns(), publishedStories(4), homePosts()]);
+// The headline only promises this week's events when there are some to show.
+const headline = events.length ? 'What’s happening around Newport this week' : 'Find it local around Newport';
+const intro = events.length ? 'Events, deals, and local businesses' : 'Businesses and services';
 // Every category with listings gets the same weight, alphabetically: this is a full directory.
 const places = tree.filter((p) => p.total > 0);
 const credits = [HERO_PHOTO, ...towns.flatMap((t) => TOWN_PHOTOS[t.slug] ?? [])];
@@ -17,8 +23,8 @@ const heading = 'text-3xl font-extrabold sm:text-4xl';
   <section slot="hero" class="bg-ink text-white">
     <div class="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-6 lg:grid-cols-2">
       <div>
-        <h1 class="text-4xl font-extrabold leading-[1.05] sm:text-6xl">Find it local around Newport</h1>
-        <p class="my-6 max-w-lg text-lg text-ink-soft">Businesses and services in Newport, Middletown, Portsmouth, Jamestown, Tiverton and Little Compton.</p>
+        <h1 class="text-4xl font-extrabold leading-[1.05] sm:text-6xl">{headline}</h1>
+        <p class="my-6 max-w-lg text-lg text-ink-soft">{intro} in Newport, Middletown, Portsmouth, Jamestown, Tiverton and Little Compton.</p>
         <SearchForm categories={tree} towns={towns} hero />
       </div>
       <figure>
@@ -30,6 +36,26 @@ const heading = 'text-3xl font-extrabold sm:text-4xl';
 
   <BannerAd placement="home_top" class="mb-8" />
 
+
+  {events.length > 0 && (
+    <section class="mb-14">
+      <div class="flex flex-wrap items-baseline justify-between gap-4">
+        <h2 class={heading}>Things to do</h2>
+        <a href="/events/" class="font-semibold text-sky-700 hover:underline">See all events</a>
+      </div>
+      <ul>{events.map((row) => <EventRow row={row} />)}</ul>
+    </section>
+  )}
+
+  {deals.length > 0 && (
+    <section class="mb-14 rounded-md bg-marigold p-6 sm:p-8">
+      <div class="mb-5 flex flex-wrap items-baseline justify-between gap-4">
+        <h2 class={heading}>Local deals</h2>
+        <a href="/deals/" class="font-semibold underline">See all deals</a>
+      </div>
+      <ul class="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">{deals.map((row) => <DealItem row={row} />)}</ul>
+    </section>
+  )}
 
   <section id="places" class="mb-14 mt-4">
     <h2 class={`mb-5 ${heading}`}>Find a place</h2>
@@ -80,7 +106,8 @@ const heading = 'text-3xl font-extrabold sm:text-4xl';
   <section class="flex flex-wrap items-center justify-between gap-6 rounded-md bg-ink p-8 text-white">
     <div class="max-w-xl">
       <h2 class="mb-2 text-3xl font-extrabold">Own a business here?</h2>
-      <p class="text-ink-soft">Find your business and claim its listing to keep it accurate. Not listed yet? Add it.</p>
+      <p class="text-ink-soft">Claim your listing to keep it accurate, or add your business. Plus and Featured plans can post events and deals.</p>
+      <p class="mt-2 text-ink-soft">Run a community group or nonprofit? Add your listing, then ask us about Plus for free.</p>
     </div>
     <a href="/account/new" class="rounded-md bg-marigold px-6 py-3 font-semibold text-ink hover:bg-marigold-dark">Add your business</a>
   </section>

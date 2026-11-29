@@ -42,7 +42,7 @@ export async function accountOverview(userId: string) {
         id: listings.id, slug: listings.slug, name: listings.name, status: listings.status, tier: listings.tier,
         stripeCustomerId: listings.stripeCustomerId, stripeSubscriptionId: listings.stripeSubscriptionId,
         subscriptionStatus: listings.subscriptionStatus, currentPeriodEnd: listings.currentPeriodEnd,
-        cancelAtPeriodEnd: listings.cancelAtPeriodEnd, featuredUntil: listings.featuredUntil,
+        cancelAtPeriodEnd: listings.cancelAtPeriodEnd, featuredUntil: listings.featuredUntil, compTier: listings.compTier,
       })
       .from(listings)
       .where(eq(listings.ownerUserId, userId))

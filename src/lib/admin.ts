@@ -1,7 +1,8 @@
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
 import { categories, claims, listingChanges, listings, pendingEdits, retiredSlugs, towns, type Listing, type ListingChanges } from '../db/schema';
 import { refreshBreakouts } from './categories';
 import { db } from './db';
+import { withGrant } from './plans';
 import { fieldChanges } from './listing-form';
 import { deleteMedia } from './media';
 import { photoKeySet, unusedPhotoKeys } from './photos';
@@ -212,4 +213,27 @@ export async function rejectEdit(editId: number, adminId: string, note: string |
     .where(eq(pendingEdits.id, editId));
   for (const key of pendingOnlyKeys(row.listing, row.edit.changes)) await deleteMedia(key);
   return { ok: `Rejected edit to “${row.listing.name}”.` };
+}
+
+/** Owners waiting on a decision about free community Plus (LA-366). */
+export async function communityRequests() {
+  return db()
+    .select({ id: listings.id, name: listings.name, slug: listings.slug, tier: listings.tier, note: listings.compRequestNote, askedAt: listings.compRequestedAt })
+    .from(listings)
+    .where(isNotNull(listings.compRequestedAt))
+    .orderBy(asc(listings.compRequestedAt));
+}
+
+export async function decideCommunity(id: number, approve: boolean, adminId: string): Promise<{ ok: string } | { error: string }> {
+  const [l] = await db().select().from(listings).where(and(eq(listings.id, id), isNotNull(listings.compRequestedAt))).limit(1);
+  if (!l) return { error: 'That request was already handled.' };
+  const tier = approve ? withGrant(l.tier, 'plus') : l.tier;
+  await db()
+    .update(listings)
+    .set({ compRequestedAt: null, compRequestNote: null, ...(approve ? { compTier: 'plus' as const, tier, updatedAt: new Date() } : {}) })
+    .where(eq(listings.id, id));
+  if (approve) {
+    await db().insert(listingChanges).values({ listingId: id, userId: adminId, action: 'free community plus approved', changes: { tier: [l.tier, tier], compTier: [l.compTier, 'plus'] } });
+  }
+  return { ok: approve ? `“${l.name}” now has free Plus.` : `Declined the request from “${l.name}”.` };
 }

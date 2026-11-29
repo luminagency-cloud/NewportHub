@@ -1,0 +1,62 @@
+---
+// Add (/account/posts/new?kind=event|deal) or edit an owner's event or deal. Every save is reviewed.
+import Base from '../../../layouts/Base.astro';
+import PostForm from '../../../components/PostForm.astro';
+import { POST_KINDS, type PostKind } from '../../../db/schema';
+import { adDay } from '../../../lib/ad-form';
+import { deletePost, getPost, postableListings, savePost } from '../../../lib/posts';
+import { parsePostForm, POST_LABELS, type PostFormValues } from '../../../lib/post-rules';
+import { allTowns } from '../../../lib/queries';
+
+const { userId } = Astro.locals.auth();
+const isNew = Astro.params.id === 'new';
+const row = isNew ? undefined : await getPost(Number(Astro.params.id));
+if (!isNew && row?.post.ownerUserId !== userId) return new Response(null, { status: 404 });
+const post = row?.post;
+const asked = Astro.url.searchParams.get('kind') as PostKind;
+const kind: PostKind = post?.kind ?? (POST_KINDS.includes(asked) ? asked : 'event');
+
+const [mine, towns] = await Promise.all([postableListings(userId!), allTowns()]);
+let listingId = post?.listingId ?? mine[0]?.id ?? null;
+let values: Partial<PostFormValues> = post ?? { townId: mine[0]?.townId ?? undefined, address: mine.length === 1 ? mine[0]!.address : null };
+let errors: string[] = [];
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('action') === 'delete' && post) {
+    await deletePost(post);
+    return Astro.redirect('/account/posts/?done=deleted', 303);
+  }
+  const parsed = parsePostForm(form, kind, adDay());
+  values = parsed.values;
+  errors = parsed.errors;
+  listingId = Number(form.get('listingId')) || null;
+  if (!errors.length) {
+    const r = await savePost(post, { values: parsed.values, listingId, image: form.get('image'), removeImage: form.get('removeImage') === 'yes' }, { admin: false, userId: userId! });
+    if ('error' in r) errors = [r.error];
+    else return Astro.redirect('/account/posts/?done=saved', 303);
+  }
+}
+if (!mine.length && isNew) return Astro.redirect('/account/posts/', 303);
+const noun = POST_LABELS[kind].one.toLowerCase();
+---
+<Base title={isNew ? `Add ${kind === 'event' ? 'an event' : 'a deal'}` : `Edit ${noun}`} noindex>
+  <p class="mb-2 text-sm"><a href="/account/posts/" class="text-sky-700 hover:underline">← My events and deals</a></p>
+  <h1 class="mb-2 text-2xl font-bold">{isNew ? `Add ${kind === 'event' ? 'an event' : 'a deal'}` : `Edit ${noun}`}</h1>
+  <p class="mb-6 text-slate-600">We review each {noun} before it shows.{post?.status === 'approved' && ' Saving takes it off the site until we approve the change.'}</p>
+  {mine.length > 0 && (
+    <PostForm kind={kind} values={values} towns={towns} errors={errors} imageKey={post?.imageR2Key} submitLabel="Send for review">
+      <label slot="business" class="block text-sm font-medium text-slate-700">Business
+        <select name="listingId" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2">
+          {mine.map((l) => <option value={l.id} selected={l.id === listingId}>{l.name}</option>)}
+        </select>
+      </label>
+    </PostForm>
+  )}
+  {post && (
+    <form method="post" class="mt-8">
+      <input type="hidden" name="action" value="delete" />
+      <button class="rounded-md border border-red-400 bg-white px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-50">Delete this {noun}</button>
+    </form>
+  )}
+</Base>

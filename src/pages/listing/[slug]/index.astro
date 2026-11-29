@@ -1,6 +1,10 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import { getPublishedListing, storyForListing } from '../../../lib/queries';
+import EventRow from '../../../components/EventRow.astro';
+import DealItem from '../../../components/DealItem.astro';
+import { listingPosts } from '../../../lib/posts';
+import { adDay } from '../../../lib/ad-form';
 import { googleProfileUrl, socialEntries } from '../../../lib/social';
 import { attributeBadges } from '../../../lib/attributes';
 import { categoryLink } from '../../../lib/category-rules';
@@ -58,7 +62,9 @@ const mapUrl = l.lat != null && l.lng != null
   ? `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}`
   : l.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.address)}` : undefined;
 const paid = l.tier !== 'basic';
-const story = await storyForListing(l.id);
+const [story, current] = await Promise.all([storyForListing(l.id), listingPosts(l.id)]);
+const currentEvents = current.filter((r) => r.post.kind === 'event');
+const currentDeals = current.filter((r) => r.post.kind === 'deal' && r.post.startDate <= adDay());
 const google = googleProfileUrl(l.sourcePlaceId, l.name, l.address);
 const social = showLinks ? socialEntries(l.social) : [];
 const profiles = [...(google ? [{ label: 'Google', url: google }] : []), ...social];
@@ -139,6 +145,18 @@ const { userId } = Astro.locals.auth();
       </aside>
     </div>
   </article>
+  {currentDeals.length > 0 && (
+    <section class="mt-8">
+      <h2 class="mb-3 text-2xl font-extrabold">Deals</h2>
+      <ul class="grid items-start gap-5 sm:grid-cols-2">{currentDeals.map((row) => <DealItem row={row} />)}</ul>
+    </section>
+  )}
+  {currentEvents.length > 0 && (
+    <section class="mt-8">
+      <h2 class="text-2xl font-extrabold">Upcoming events</h2>
+      <ul>{currentEvents.map((row) => <EventRow row={row} />)}</ul>
+    </section>
+  )}
 
   {l.ownerUserId && l.ownerUserId === userId ? (
     <p class="mt-6 text-sm">You manage this listing. <a href={`/account/listings/${l.id}`} class="font-medium text-sky-700 hover:underline">Edit it</a></p>

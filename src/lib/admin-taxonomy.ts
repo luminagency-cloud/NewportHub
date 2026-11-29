@@ -1,5 +1,5 @@
 import { and, asc, count, eq, sql } from 'drizzle-orm';
-import { categories, categoryAliases, importUnmapped, listings, pendingEdits, retiredSlugs, towns, type Category } from '../db/schema';
+import { categories, categoryAliases, importUnmapped, listings, pendingEdits, posts, retiredSlugs, towns, type Category } from '../db/schema';
 import { refreshBreakouts } from './categories';
 import { isIconKey } from './category-icons';
 import { aliasKey } from './category-rules';
@@ -253,6 +253,7 @@ export async function mergeTown(fromId: number, intoId: number): Promise<Result>
       .update(pendingEdits)
       .set({ changes: sql`json_set(${pendingEdits.changes}, '$.townId', ${intoId})` })
       .where(and(eq(pendingEdits.status, 'pending'), sql`json_extract(${pendingEdits.changes}, '$.townId') = ${fromId}`)),
+    db().update(posts).set({ townId: intoId }).where(eq(posts.townId, fromId)),
     db().update(retiredSlugs).set({ townId: intoId }).where(eq(retiredSlugs.townId, fromId)),
     db().delete(towns).where(eq(towns.id, fromId)),
     retire(from.slug, { townId: intoId }),
@@ -266,6 +267,7 @@ export async function deleteTown(id: number): Promise<Result> {
   if (!d) return { error: 'That town no longer exists.' };
   if (d.listingTotal > 0) return { error: `“${d.town.name}” still has ${d.listingTotal} business(es). Merge it instead.` };
   if (d.openEdits) return { error: 'An owner edit waiting in Moderation uses this town. Deal with it first.' };
+  if ((await db().select({ id: posts.id }).from(posts).where(eq(posts.townId, id)).limit(1)).length) return { error: `“${d.town.name}” still has events or deals. Merge it instead, or delete them first.` };
   await db().batch([db().delete(towns).where(eq(towns.id, id)), retire(d.town.slug, { townId: null })]);
   return { ok: `Deleted “${d.town.name}”.` };
 }

@@ -8,7 +8,7 @@ import { billingEnabled, createCheckout, createPortal, hasLiveSubscription, tier
 import { isBillingInterval, priceConfigured, type BillingInterval, type PaidTier } from '../../../../lib/billing-tier';
 import { db } from '../../../../lib/db';
 import { getListing } from '../../../../lib/owner';
-import { PLAN_PRICES, TIER_LABELS, yearlySavings } from '../../../../lib/plans';
+import { PLAN_PRICES, TIER_LABELS, withGrant, yearlySavings } from '../../../../lib/plans';
 import { listings } from '../../../../db/schema';
 
 const user = (await sessionUser(Astro))!;
@@ -32,14 +32,25 @@ let error: string | null = null;
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const plan = String(form.get('plan') ?? '');
-  if (plan === 'basic') {
-    if (listing.tier !== 'basic') {
-      await db().update(listings).set({ tier: 'basic', updatedAt: new Date() }).where(eq(listings.id, listing.id));
+  if (plan === 'community') {
+    const note = String(form.get('note') ?? '').trim().slice(0, 500);
+    if (!note) error = 'Tell us a little about your group.';
+    else {
+      if (!listing.compTier) await db().update(listings).set({ compRequestedAt: new Date(), compRequestNote: note }).where(eq(listings.id, listing.id));
+      return Astro.redirect('/account?done=community-asked', 303);
     }
-    return Astro.redirect('/account?done=plan-basic', 303);
+  } else if (plan === 'basic') {
+    // A free community grant keeps Plus.
+    const next = withGrant('basic', listing.compTier);
+    if (listing.tier !== next) {
+      await db().update(listings).set({ tier: next, featuredUntil: null, updatedAt: new Date() }).where(eq(listings.id, listing.id));
+    }
+    return Astro.redirect(next === 'basic' ? '/account?done=plan-basic' : '/account', 303);
   }
   const interval = String(form.get('interval') ?? '');
-  if ((plan !== 'plus' && plan !== 'featured') || !isBillingInterval(interval)) {
+  if (plan === 'community') {
+    // Handled above; only reached when the note was empty.
+  } else if ((plan !== 'plus' && plan !== 'featured') || !isBillingInterval(interval)) {
     error = 'Choose Basic, Plus, or Featured.';
   } else if (listing.status !== 'published') {
     error = 'A paid plan starts once the listing is live.';
@@ -71,6 +82,7 @@ const rows: { label: string; basic: string; plus: string; featured: string }[] =
   { label: 'Hours', basic: '—', plus: 'Yes', featured: 'Yes' },
   { label: 'Social, menu, and booking links', basic: '—', plus: 'Yes', featured: 'Yes' },
   { label: 'On category pages', basic: 'Compact listing', plus: 'Larger card', featured: 'Featured row and larger card' },
+  { label: 'Post events, deals, and coupons', basic: '—', plus: 'Yes', featured: 'Yes' },
   { label: 'Facebook shoutouts', basic: '—', plus: '—', featured: '2 per month' },
 ];
 const card = 'flex flex-col rounded-xl border bg-white p-5 shadow-sm';
@@ -112,7 +124,7 @@ const btn = 'mt-auto w-full rounded-md px-4 py-2 text-sm font-medium disabled:cu
           <span class="mt-1 block text-sm font-normal text-slate-500">Save ${plusSave} versus 12 monthly payments</span>
         </span>
       </p>
-      <p class="mt-2 mb-6 text-sm text-slate-600">A larger card, longer description, hours, links, and four photos. No promotion.</p>
+      <p class="mt-2 mb-6 text-sm text-slate-600">A larger card, longer description, hours, links, four photos, and posting events and deals.</p>
       <button
         class={`${btn} bg-sky-700 text-white hover:bg-sky-800`}
         data-month-ok={offered('plus', 'month') ? '1' : ''}
@@ -141,6 +153,22 @@ const btn = 'mt-auto w-full rounded-md px-4 py-2 text-sm font-medium disabled:cu
     </form>
   </div>
   {published && !billing && <p class="mt-3 text-sm text-slate-500">Paid plans are not available right now.</p>}
+
+  {listing.compTier ? (
+    <p class="mt-6 rounded-md bg-mist p-4">This listing has Plus for free as a community organization.</p>
+  ) : listing.compRequestedAt ? (
+    <p class="mt-6 rounded-md bg-mist p-4" role="status">We have your request for free community Plus and will review it.</p>
+  ) : (
+    <form method="post" class="mt-6 rounded-md bg-mist p-5">
+      <input type="hidden" name="plan" value="community" />
+      <h2 class="mb-1 text-lg font-semibold">Community group or nonprofit?</h2>
+      <p class="mb-3 text-sm">You can ask for Plus for free. We review each request.</p>
+      <label class="block text-sm font-medium">About your group
+        <textarea name="note" required maxlength="500" rows="3" class="mt-1 w-full max-w-xl rounded-md border border-slate-300 bg-white px-3 py-2"></textarea>
+      </label>
+      <button class="mt-3 rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800">Ask for free Plus</button>
+    </form>
+  )}
 
   <div class="mt-10 overflow-x-auto rounded-lg border border-slate-200 bg-white">
     <table class="w-full min-w-[36rem] text-left text-sm">

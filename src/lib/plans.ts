@@ -49,6 +49,9 @@ export const showsHours = isPaid;
 export const showsLinks = isPaid;
 export const showsExtraPhotos = isPaid;
 
+/** A free grant (community groups, LA-366) is a floor: a listing never shows a lower plan than it. */
+export const withGrant = (tier: Tier, grant: 'plus' | null | undefined): Tier => (tier === 'basic' && grant ? grant : tier);
+
 export function descriptionLimit(tier: Tier): number {
   return tier === 'basic' ? BASIC_DESCRIPTION_LIMIT : PAID_DESCRIPTION_LIMIT;
 }

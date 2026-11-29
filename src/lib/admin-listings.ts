@@ -6,6 +6,7 @@ import { hasLiveSubscription } from './billing';
 import { refreshBreakouts } from './categories';
 import { db } from './db';
 import { featuredUntilOnSave } from './featured-rules';
+import { withGrant } from './plans';
 import { fieldChanges, type AdminFields, type ListingFormValues } from './listing-form';
 import { applyPhotoForm, photoFormInput } from './listing-photos';
 import { deleteMedia } from './media';
@@ -142,13 +143,19 @@ export async function saveAdminListing(
   else if (slug !== current?.slug && (await slugTaken(slug, id))) return { error: `The URL name “${slug}” is already used by another listing.` };
 
   const { suggestedCategory: _c, suggestedTown: _t, ...fields } = v;
+  const live = !!current && hasLiveSubscription(current);
+  const compTier = a.compPlus ? ('plus' as const) : null;
+  // Unticking the free grant also ends the Plus it gave, unless Stripe or a new plan choice says otherwise.
+  const tier = current?.compTier && !compTier && a.tier === 'plus' && current.tier === 'plus' && !live ? 'basic' : withGrant(a.tier, compTier);
   const next = {
     ...fields,
     slug,
     status: a.status,
-    tier: a.tier,
+    tier,
+    compTier,
+    ...(compTier ? { compRequestedAt: null, compRequestNote: null } : {}),
     // Free Featured end date: empty means six months from today (src/lib/featured-rules.ts).
-    featuredUntil: featuredUntilOnSave({ tier: a.tier, liveSubscription: !!current && hasLiveSubscription(current), input: a.featuredUntil, today: adDay() }),
+    featuredUntil: featuredUntilOnSave({ tier, liveSubscription: live, input: a.featuredUntil, today: adDay() }),
     ownerUserId: a.ownerUserId,
     social: a.social,
     ...(current && a.ownerUserId !== current.ownerUserId ? { claimedAt: a.ownerUserId ? new Date() : null } : {}),
@@ -168,7 +175,7 @@ export async function saveAdminListing(
   const logoR2Key = applied.error ? (current?.logoR2Key ?? null) : applied.photos.cover;
   const photos = applied.error ? (current?.photos ?? null) : applied.photos.extras.length ? applied.photos.extras : null;
 
-  const { claimedAt: _ca, ...logged } = next;
+  const { claimedAt: _ca, compRequestedAt: _ra, compRequestNote: _rn, ...logged } = next as typeof next & { compRequestedAt?: null; compRequestNote?: null };
   const changes = fieldChanges(current ?? {}, { ...logged, logoR2Key, photos });
   if (current && !Object.keys(changes).length) return { id: listingId!, changed: 0, logoError: applied.error };
 

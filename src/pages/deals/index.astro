@@ -1,0 +1,24 @@
+---
+import Base from '../../layouts/Base.astro';
+import DealItem from '../../components/DealItem.astro';
+import { liveDeals } from '../../lib/posts';
+import { allTowns } from '../../lib/queries';
+
+const towns = await allTowns();
+const town = towns.find((t) => t.slug === Astro.url.searchParams.get('town'));
+const deals = await liveDeals(town?.id);
+const chip = (on: boolean) => `inline-block rounded-full border px-4 py-2 ${on ? 'border-ink bg-ink text-white' : 'border-sky-300 hover:border-ink'}`;
+---
+<Base title={town ? `Deals in ${town.name}, RI` : 'Local deals around Newport'} description="Sales, specials, and coupons from local businesses around Newport, RI." canonicalPath="/deals/">
+  <h1 class="mb-5 text-4xl font-extrabold">{town ? `Deals in ${town.name}` : 'Local deals'}</h1>
+  <nav aria-label="Filter by town" class="mb-6 flex flex-wrap gap-2 text-sm">
+    <a href="/deals/" class={chip(!town)}>All towns</a>
+    {towns.map((t) => <a href={`/deals/?town=${t.slug}`} class={chip(t.id === town?.id)}>{t.name}</a>)}
+  </nav>
+  {deals.length ? (
+    <ul class="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">{deals.map((row) => <DealItem row={row} />)}</ul>
+  ) : (
+    <p class="rounded-md bg-mist p-6">No deals are running here right now.</p>
+  )}
+  <p class="mt-10">Own a local business? Plus and Featured plans can <a href="/account/posts/" class="font-semibold text-sky-700 underline">post a deal</a>.</p>
+</Base>

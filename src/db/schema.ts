@@ -110,6 +110,11 @@ export const listings = sqliteTable(
     checkoutSessionId: text('checkout_session_id'),
     /** Free Featured plan: last day it shows (YYYY-MM-DD, America/New_York, inclusive). Null = no end. See src/lib/featured-rules.ts. */
     featuredUntil: text('featured_until'),
+    /** A paid plan given free by the admin (community groups, LA-366). Stripe syncs never drop below it. */
+    compTier: text('comp_tier', { enum: ['plus'] }),
+    /** Set when an owner asks for the free community plan; cleared when the admin decides. */
+    compRequestedAt: integer('comp_requested_at', { mode: 'timestamp' }),
+    compRequestNote: text('comp_request_note'),
     /** Google place id from the import source. Lets the seed script re-run without duplicates. */
     sourcePlaceId: text('source_place_id').unique(),
     /** Social profile links (admin-set; see src/lib/social.ts). Null = none. */
@@ -315,6 +320,46 @@ export const stories = sqliteTable(
   (t) => [index('stories_listing_idx').on(t.listingId), index('stories_status_published_idx').on(t.status, t.publishedAt)],
 );
 
+export const POST_KINDS = ['event', 'deal'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+
+/**
+ * Events and deals (LA-194, LA-364). Owners on a paid plan submit them for review; the admin can
+ * post anything. Visibility rules: livePost() in src/lib/posts.ts.
+ */
+export const posts = sqliteTable(
+  'posts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    kind: text('kind', { enum: POST_KINDS }).notNull(),
+    title: text('title').notNull(),
+    details: text('details').notNull(),
+    /** YYYY-MM-DD, America/New_York. An event is one day: endDate = startDate. */
+    startDate: text('start_date').notNull(),
+    endDate: text('end_date').notNull(),
+    /** HH:MM, events only. */
+    startTime: text('start_time'),
+    endTime: text('end_time'),
+    venue: text('venue'),
+    address: text('address'),
+    townId: integer('town_id').notNull().references(() => towns.id),
+    listingId: integer('listing_id').references(() => listings.id, { onDelete: 'cascade' }),
+    /** Tickets or more information. */
+    link: text('link'),
+    /** Coupon code or "show this" text, deals only. */
+    code: text('code'),
+    imageR2Key: text('image_r2_key'),
+    status: text('status', { enum: REVIEW_STATUSES }).notNull().default('pending'),
+    reviewNote: text('review_note'),
+    /** Null: entered by the admin. */
+    ownerUserId: text('owner_user_id'),
+    /** Admin's pick for the home page. */
+    homePick: integer('home_pick', { mode: 'boolean' }).notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index('posts_live_idx').on(t.kind, t.status, t.endDate), index('posts_listing_idx').on(t.listingId), index('posts_owner_idx').on(t.ownerUserId, t.createdAt)],
+);
+
 export type Category = typeof categories.$inferSelect;
 export type Town = typeof towns.$inferSelect;
 export type Listing = typeof listings.$inferSelect;
@@ -322,3 +367,4 @@ export type Claim = typeof claims.$inferSelect;
 export type PendingEdit = typeof pendingEdits.$inferSelect;
 export type BannerAd = typeof bannerAds.$inferSelect;
 export type Story = typeof stories.$inferSelect;
+export type Post = typeof posts.$inferSelect;

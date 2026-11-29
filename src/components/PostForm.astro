@@ -1,0 +1,76 @@
+---
+// Fields for one event or deal. The page around it supplies the business field (slot "business"),
+// any admin-only fields (slot "admin"), and handles the POST.
+import type { Town } from '../db/schema';
+import type { PostKind } from '../db/schema';
+import type { PostFormValues } from '../lib/post-rules';
+
+interface Props {
+  kind: PostKind;
+  values: Partial<PostFormValues>;
+  towns: Town[];
+  errors: string[];
+  imageKey?: string | null;
+  submitLabel: string;
+}
+const { kind, values: v, towns, errors, imageKey, submitLabel } = Astro.props;
+const event = kind === 'event';
+const field = 'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2';
+const label = 'block text-sm font-medium text-slate-700';
+const hint = 'font-normal text-slate-500';
+---
+<form method="post" enctype="multipart/form-data" class="max-w-2xl space-y-5">
+  {errors.length > 0 && (
+    <div class="rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">
+      <p class="font-medium">Please fix the following:</p>
+      <ul class="mt-1 list-disc pl-5">{errors.map((e) => <li>{e}</li>)}</ul>
+    </div>
+  )}
+  <slot name="business" />
+  <label class={label}>Title *
+    <input name="title" required maxlength="120" value={v.title ?? ''} placeholder={event ? '' : 'e.g. 20% off winter storage'} class={field} />
+  </label>
+  <label class={label}>Description * <span class={hint}>{event ? '' : '(include any conditions)'}</span>
+    <textarea name="details" required maxlength="2000" rows="6" class={field}>{v.details ?? ''}</textarea>
+  </label>
+  {event ? (
+    <>
+      <div class="grid gap-5 sm:grid-cols-3">
+        <label class={label}>Date * <input type="date" name="startDate" required value={v.startDate ?? ''} class={field} /></label>
+        <label class={label}>Starts * <input type="time" name="startTime" required value={v.startTime ?? ''} class={field} /></label>
+        <label class={label}>Ends <input type="time" name="endTime" value={v.endTime ?? ''} class={field} /></label>
+      </div>
+      <p class="text-xs text-slate-600">One day per event for now. For a run of several days, add each day.</p>
+      <label class={label}>Venue * <input name="venue" required maxlength="120" value={v.venue ?? ''} class={field} /></label>
+      <label class={label}>Street address <input name="address" maxlength="200" value={v.address ?? ''} class={field} /></label>
+    </>
+  ) : (
+    <>
+      <div class="grid gap-5 sm:grid-cols-2">
+        <label class={label}>First day <span class={hint}>(empty = today)</span><input type="date" name="startDate" value={v.startDate ?? ''} class={field} /></label>
+        <label class={label}>Last day * <input type="date" name="endDate" required value={v.endDate ?? ''} class={field} /></label>
+      </div>
+      <label class={label}>Coupon code <span class={hint}>(optional)</span><input name="code" maxlength="60" value={v.code ?? ''} class={field} /></label>
+    </>
+  )}
+  <label class={label}>Town *
+    <select name="townId" required class={field}>
+      <option value="">Choose a town</option>
+      {towns.map((t) => <option value={t.id} selected={t.id === v.townId}>{t.name}</option>)}
+    </select>
+  </label>
+  <label class={label}>{event ? 'Ticket or information link' : 'Link for details'} <span class={hint}>(optional)</span>
+    <input name="link" maxlength="500" value={v.link ?? ''} class={field} />
+  </label>
+  <label class={label}>Picture <span class={hint}>(optional; PNG, JPEG, or WebP, up to 2 MB. Use one you have the right to share.)</span>
+    <input type="file" name="image" accept="image/png,image/jpeg,image/webp" class="mt-1 block text-sm" />
+  </label>
+  {imageKey && (
+    <div class="flex items-center gap-3 text-sm">
+      <img src={`/media/${imageKey}`} alt="Current picture" class="h-20 w-20 rounded object-cover" />
+      <label class="flex items-center gap-2"><input type="checkbox" name="removeImage" value="yes" /> Remove picture</label>
+    </div>
+  )}
+  <slot name="admin" />
+  <button type="submit" class="rounded-md bg-sky-700 px-5 py-2 font-medium text-white hover:bg-sky-800">{submitLabel}</button>
+</form>

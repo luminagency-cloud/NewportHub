@@ -3,6 +3,9 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import { categories, listings, retiredSlugs, stories, towns, type Category, type Tier } from '../db/schema';
 import { categoryLink } from './category-rules';
 import { db } from './db';
+import { liveDeals, liveEvents } from './posts';
+import { eventPath } from './post-rules';
+import { slugify } from './slug';
 
 export const PAGE_SIZE = 24;
 
@@ -351,6 +354,11 @@ export async function sitemapEntries(): Promise<{ path: string; lastmod: Date | 
     touch('/stories/', s.lastmod);
     touch(`/stories/${s.slug}`, s.lastmod);
   }
+  for (const { post } of await liveEvents()) {
+    touch('/events/', post.updatedAt);
+    touch(eventPath(post, slugify), post.updatedAt);
+  }
+  for (const { post } of await liveDeals()) touch('/deals/', post.updatedAt);
   if (!pages.size) return [{ path: '/', lastmod: null }];
   // Home first, then category/town pages, then listings: sitemap order does not matter to crawlers,
   // but it keeps the file readable.

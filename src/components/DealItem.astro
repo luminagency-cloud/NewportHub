@@ -1,0 +1,19 @@
+---
+import type { PostRow } from '../lib/posts';
+import { formatPostDay } from '../lib/post-rules';
+
+interface Props {
+  row: PostRow;
+}
+const { row: { post: d, townName, listingName, listingSlug } } = Astro.props;
+---
+<li id={`deal-${d.id}`} class="rounded-md bg-white p-5 text-ink ring-2 ring-ink">
+  {d.imageR2Key && <img src={`/media/${d.imageR2Key}`} alt="" loading="lazy" class="mb-3 aspect-[3/2] w-full rounded object-cover" />}
+  <h3 class="text-2xl font-extrabold leading-tight">{d.title}</h3>
+  <p class="mt-2 whitespace-pre-line">{d.details}</p>
+  {d.code && <p class="mt-3 border-2 border-dashed border-ink px-3 py-2 font-semibold">Code: {d.code}</p>}
+  <p class="mt-3 text-sm">
+    {listingSlug ? <a href={`/listing/${listingSlug}`} class="font-semibold underline">{listingName}</a> : null}{listingSlug ? ', ' : ''}{townName}. Ends {formatPostDay(d.endDate)}.
+  </p>
+  {d.link && <p class="mt-1 text-sm"><a href={d.link} rel="nofollow noopener" target="_blank" class="font-semibold underline">Details</a></p>}
+</li>

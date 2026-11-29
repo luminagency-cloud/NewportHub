@@ -127,6 +127,20 @@
       "when": 1795960140631,
       "tag": "0017_plan_tiers",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1795960330412,
+      "tag": "0018_posts_and_comp_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1795960331599,
+      "tag": "0019_reserve_events_deals_slugs",
+      "breakpoints": true
     }
   ]
 }

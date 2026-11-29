@@ -15,4 +15,6 @@ STRIPE_PRICE_PLUS_YEARLY=
 # Featured, $39/month
 STRIPE_PRICE_FEATURED_MONTHLY=
 # Featured, $350/year
+# Optional Stripe coupon id: a Featured discount for groups with free community Plus.
+STRIPE_COUPON_COMMUNITY=
 STRIPE_PRICE_FEATURED_YEARLY=

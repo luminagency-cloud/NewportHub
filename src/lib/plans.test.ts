@@ -13,6 +13,7 @@ import {
   restrictPaidFields,
   shuffle,
   splitCategoryPage,
+  withGrant,
 } from './plans.ts';
 
 test('confirmed plan prices and the yearly savings they imply', () => {
@@ -120,4 +121,10 @@ test('shuffle keeps every item and uses the supplied random source', () => {
   assert.equal(n, 3);
   assert.deepEqual([...shuffled].sort(), items);
   assert.notDeepEqual(shuffled, items);
+});
+
+test('a free community grant is a floor under the plan', () => {
+  assert.equal(withGrant('basic', 'plus'), 'plus');
+  assert.equal(withGrant('featured', 'plus'), 'featured');
+  assert.equal(withGrant('basic', null), 'basic');
 });

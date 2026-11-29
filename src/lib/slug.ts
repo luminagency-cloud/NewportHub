@@ -1,7 +1,7 @@
-/** Route names that /[slug]/ must never shadow. Keep in sync with the latest slug-guard migration (0012_reserve_stories_slug.sql). */
+/** Route names that /[slug]/ must never shadow. Keep in sync with the latest slug-guard migration (0019_reserve_events_deals_slugs.sql). */
 export const RESERVED_SLUGS = new Set([
   'listing', 'search', 'media', 'api', 'admin', 'account', 'login', 'logout', 'signup', 'dashboard',
-  'claim', 'pricing', 'about', 'contact', 'privacy', 'terms', 'sitemap', 'robots', '_astro', '_image', 'go', 'stories',
+  'claim', 'pricing', 'about', 'contact', 'privacy', 'terms', 'sitemap', 'robots', '_astro', '_image', 'go', 'stories', 'events', 'deals',
 ]);
 
 export function slugify(input: string): string {

@@ -3,6 +3,7 @@ import { and, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { listings, type Listing } from '../db/schema';
 import { BILLING_INTERVALS, checkoutAction, PAID_TIERS, priceConfigured, tierForSubscription, type BillingInterval, type PaidTier, type TierConfig } from './billing-tier';
+import { withGrant } from './plans';
 import { db } from './db';
 
 type BillingEnv = {
@@ -97,6 +98,8 @@ export async function createCheckout(
   const session = await stripe().checkout.sessions.create({
     mode: 'subscription',
     customer,
+    // Optional discount on Featured for groups with free Plus. Its size is set on the coupon in Stripe.
+    ...(listing.compTier && tier === 'featured' && communityCoupon() ? { discounts: [{ coupon: communityCoupon()! }] } : {}),
     line_items: [{ price: await priceIdFor(tier, interval), quantity: 1 }],
     client_reference_id: String(listing.id),
     metadata,
@@ -129,6 +132,8 @@ export async function createPortal(customer: string, origin: string) {
   return session.url;
 }
 
+const communityCoupon = () => (env as { STRIPE_COUPON_COMMUNITY?: string }).STRIPE_COUPON_COMMUNITY || null;
+
 const idOf = (v: string | { id: string } | null | undefined) => (typeof v === 'string' ? v : v?.id ?? null);
 
 /**
@@ -157,7 +162,8 @@ export async function syncSubscription(subscriptionId: string, hint?: { listingI
     // Should not happen since checkouts are reused per listing (LA-187); if it does, refund/cancel the old one in Stripe.
     console.warn(`Listing ${listing.id}: subscription ${sub.id} replaces still-live ${listing.stripeSubscriptionId}; cancel the old one in Stripe`);
   }
-  const tier = tierForSubscription(sub, tierConfig());
+  // A free community grant stays underneath: cancelling a discounted Featured returns to free Plus.
+  const tier = withGrant(tierForSubscription(sub, tierConfig()), listing.compTier);
   const periodEnds = sub.items.data.map((i) => i.current_period_end).filter((n): n is number => typeof n === 'number');
   await db()
     .update(listings)

@@ -13,6 +13,7 @@ const NOTICES: Record<string, string> = {
   'claim-approved': 'Claim approved. Your email matches the business website, so the listing is now yours.',
   'claim-pending': 'Claim received. We will review it and email you.',
   submitted: 'Listing submitted. It will appear on the site after review.',
+  'community-asked': 'Request sent. We will review it.',
   'plan-basic': 'You’re on the Basic plan. Paid details stay saved and come back if you upgrade.',
   updated: 'Changes saved. Your listing is waiting for review.',
   queued: 'Changes submitted for review. The live listing changes once they are approved.',
@@ -28,6 +29,7 @@ const hasCustomer = owned.some((l) => l.stripeCustomerId);
 const fmtDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 /** One line about the plan, from the subscription state Stripe last sent us. */
 function planNote(l: (typeof owned)[number]): string | null {
+  if (l.compTier && l.tier === l.compTier && !hasLiveSubscription(l)) return 'Free community plan.';
   if (l.tier === 'featured' && l.featuredUntil && !hasLiveSubscription(l)) return `Free through ${fmtDate(new Date(`${l.featuredUntil}T12:00:00Z`))}.`;
   if (!l.stripeSubscriptionId || !l.subscriptionStatus) return null;
   if (l.subscriptionStatus === 'past_due' || l.subscriptionStatus === 'unpaid') return 'Payment failed: update your card in Manage billing to restore your plan.';
@@ -50,6 +52,7 @@ const badge: Record<string, string> = { pending: 'bg-amber-100 text-amber-900', 
           <button class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:border-sky-400">Manage billing</button>
         </form>
       )}
+      <a href="/account/posts/" class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:border-sky-400">Events and deals</a>
       <a href="/account/new" class="rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800">Add a new business</a>
     </div>
   </div>
