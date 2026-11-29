@@ -1,0 +1,76 @@
+---
+// Add (/admin/posts/new?kind=event|deal) or edit any event or deal. Changes go live at once.
+import Base from '../../../layouts/Base.astro';
+import AdminNav from '../../../components/AdminNav.astro';
+import PostForm from '../../../components/PostForm.astro';
+import { POST_KINDS, REVIEW_STATUSES, type Post, type PostKind } from '../../../db/schema';
+import { adDay } from '../../../lib/ad-form';
+import { isAdmin } from '../../../lib/auth';
+import { deletePost, getPost, savePost } from '../../../lib/posts';
+import { parsePostForm, POST_LABELS, type PostFormValues } from '../../../lib/post-rules';
+import { allTowns } from '../../../lib/queries';
+import { findListing } from '../../../lib/stories';
+
+if (!isAdmin(Astro.locals.auth().userId)) return new Response(null, { status: 404 });
+
+const isNew = Astro.params.id === 'new';
+const row = isNew ? undefined : await getPost(Number(Astro.params.id));
+if (!isNew && !row) return new Response(null, { status: 404 });
+const post = row?.post;
+const asked = Astro.url.searchParams.get('kind') as PostKind;
+const kind: PostKind = post?.kind ?? (POST_KINDS.includes(asked) ? asked : 'event');
+
+const towns = await allTowns();
+let listingRef = row?.listingSlug ?? '';
+let values: Partial<PostFormValues> = post ?? {};
+let status: Post['status'] = post?.status ?? 'approved';
+let homePick = post?.homePick ?? false;
+let errors: string[] = [];
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('action') === 'delete' && post) {
+    await deletePost(post);
+    return Astro.redirect('/admin/posts/?msg=Deleted.', 303);
+  }
+  const parsed = parsePostForm(form, kind, adDay());
+  values = parsed.values;
+  errors = parsed.errors;
+  listingRef = String(form.get('listing') ?? '').trim();
+  status = REVIEW_STATUSES.find((s) => s === form.get('status')) ?? 'approved';
+  homePick = form.get('homePick') === 'yes';
+  const business = listingRef ? await findListing(listingRef) : undefined;
+  if (listingRef && !business) errors.push('No business found for that.');
+  if (post?.ownerUserId && !business) errors.push('An owner’s post must stay linked to a business.');
+  if (!errors.length) {
+    const r = await savePost(post, { values: parsed.values, listingId: business?.id ?? null, image: form.get('image'), removeImage: form.get('removeImage') === 'yes', status, homePick }, { admin: true });
+    if ('error' in r) errors = [r.error];
+    else return Astro.redirect('/admin/posts/?msg=Saved.', 303);
+  }
+}
+const noun = POST_LABELS[kind].one.toLowerCase();
+const field = 'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2';
+const label = 'block text-sm font-medium text-slate-700';
+---
+<Base title={isNew ? `New ${noun}` : `Edit ${noun}`} noindex>
+  <AdminNav current="posts" />
+  <h1 class="mb-4 text-2xl font-bold">{isNew ? `New ${noun}` : `Edit ${noun}`}</h1>
+  <PostForm kind={kind} values={values} towns={towns} errors={errors} imageKey={post?.imageR2Key} submitLabel="Save">
+    <label slot="business" class={label}>Business <span class="font-normal text-slate-500">(optional: URL name, /listing/… link, or id)</span>
+      <input name="listing" maxlength="300" value={listingRef} class={field} />
+    </label>
+    <fieldset slot="admin" class="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+      <legend class="px-1 text-sm font-semibold text-slate-700">Admin</legend>
+      <label class={label}>Status
+        <select name="status" class={field}>{REVIEW_STATUSES.map((s) => <option value={s} selected={s === status}>{s}</option>)}</select>
+      </label>
+      {kind === 'event' && <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="homePick" value="yes" checked={homePick} /> Pick for the home page</label>}
+    </fieldset>
+  </PostForm>
+  {post && (
+    <form method="post" class="mt-8 flex flex-wrap items-center gap-3">
+      <input type="hidden" name="action" value="delete" />
+      <button class="rounded-md border border-red-400 bg-white px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-50">Delete this {noun}</button>
+    </form>
+  )}
+</Base>

@@ -37,14 +37,16 @@ export function parseSocialUrl(network: SocialNetwork, raw: string): { url: stri
   return { url: u.href.replace(/\/$/, '') };
 }
 
-/** Social fields from the admin listing form (`social_<network>`). Null when no link is set. */
+/** Social fields from the listing form (`social_<network>`). Null when none is filled. A bad link is kept as typed so the form can show it again. */
 export function parseSocialForm(form: FormData): { social: SocialLinks | null; errors: string[] } {
   const social: SocialLinks = {};
   const errors: string[] = [];
   for (const n of SOCIAL_NETWORKS) {
     const r = parseSocialUrl(n.key, String(form.get(`social_${n.key}`) ?? ''));
-    if ('error' in r) errors.push(r.error);
-    else if (r.url) social[n.key] = r.url;
+    if ('error' in r) {
+      errors.push(r.error);
+      social[n.key] = String(form.get(`social_${n.key}`)).trim();
+    } else if (r.url) social[n.key] = r.url;
   }
   return { social: Object.keys(social).length ? social : null, errors };
 }

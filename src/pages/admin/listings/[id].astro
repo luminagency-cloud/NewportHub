@@ -8,13 +8,12 @@ import { adminListingDetail, deleteAdminListing, saveAdminListing } from '../../
 import { parseAdminFields, parseListingForm, type AdminFields, type ListingFormValues } from '../../../lib/listing-form';
 import { allTowns, categoryTree } from '../../../lib/queries';
 import { STATUSES, TIERS } from '../../../db/schema';
+import { TIER_LABELS } from '../../../lib/plans';
 import { listingTraffic } from '../../../lib/traffic';
 import { dayRange } from '../../../lib/traffic-rules';
 import { adDay } from '../../../lib/ad-form';
-import { parseSocialForm, SOCIAL_NETWORKS } from '../../../lib/social';
 import { storiesForListing } from '../../../lib/stories';
 import { FREE_FEATURED_MONTHS } from '../../../lib/featured-rules';
-import type { SocialLinks } from '../../../db/schema';
 
 const { userId } = Astro.locals.auth();
 if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
@@ -31,12 +30,12 @@ const townIds = new Set(towns.map((t) => t.id));
 let values: Partial<ListingFormValues> = listing ?? {};
 let admin: AdminFields = {
   status: listing?.status ?? 'published',
-  tier: listing?.tier ?? 'free',
+  tier: listing?.tier ?? 'basic',
   slug: listing?.slug ?? '',
   owner: (await userEmail(Astro, listing?.ownerUserId ?? null)) ?? listing?.ownerUserId ?? '',
   featuredUntil: listing?.featuredUntil ?? '',
+  compPlus: !!listing?.compTier,
 };
-let social: SocialLinks | null = listing?.social ?? null;
 let errors: string[] = [];
 
 if (Astro.request.method === 'POST') {
@@ -53,16 +52,14 @@ if (Astro.request.method === 'POST') {
   } else {
     const parsed = parseListingForm(form, { categoryIds, townIds, allowSuggestions: false });
     const extra = parseAdminFields(form);
-    const links = parseSocialForm(form);
     values = parsed.values;
     admin = extra.values;
-    social = links.social;
-    errors = [...parsed.errors, ...extra.errors, ...links.errors];
+    errors = [...parsed.errors, ...extra.errors];
     if (!errors.length) {
       const owner = await resolveOwner(Astro, extra.values.owner);
       if ('error' in owner) errors = [owner.error];
       else {
-        const r = await saveAdminListing(listing?.id ?? null, parsed.values, { ...extra.values, ownerUserId: owner.id, social: links.social }, form.get('logo'), form.get('removeLogo') === 'yes', actor);
+        const r = await saveAdminListing(listing?.id ?? null, parsed.values, { ...extra.values, ownerUserId: owner.id }, form, actor);
         if ('error' in r) errors = [r.error];
         else {
           const msg = r.logoError ? `Saved, but the logo was not: ${r.logoError}` : isNew ? 'Business added.' : r.changed ? 'Saved.' : 'Nothing changed.';
@@ -97,7 +94,7 @@ const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' 
   {detail?.hasOpenEdit && <p class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">The owner has an edit waiting in <a href="/admin" class="underline">Moderation</a>. Approving it later applies the owner’s values over yours.</p>}
   {detail && detail.openClaims > 0 && <p class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{detail.openClaims} open claim(s) in <a href="/admin" class="underline">Moderation</a>.</p>}
 
-  <ListingForm categories={tree} towns={towns} values={values} logoKey={listing?.logoR2Key} errors={errors} submitLabel={isNew ? 'Add business' : 'Save changes'}>
+  <ListingForm categories={tree} towns={towns} values={values} logoKey={listing?.logoR2Key} photos={listing?.photos ?? []} errors={errors} submitLabel={isNew ? 'Add business' : 'Save changes'}>
     <fieldset slot="top" class="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
       <legend class="px-1 text-sm font-semibold text-slate-700">Admin</legend>
       <label class={label}>Status
@@ -107,13 +104,19 @@ const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' 
       </label>
       <label class={label}>Plan
         <select name="tier" class={field}>
-          {TIERS.map((t) => <option value={t} selected={t === admin.tier}>{t}</option>)}
+          {TIERS.map((t) => <option value={t} selected={t === admin.tier}>{TIER_LABELS[t]}</option>)}
         </select>
         {liveSub && <span class="mt-1 block text-xs font-normal text-amber-800">Has a Stripe subscription ({listing!.subscriptionStatus}). The next Stripe event resets the plan to match it.</span>}
       </label>
+      <label class="flex items-start gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="compPlus" value="yes" checked={admin.compPlus} class="mt-1" />
+        <span>Free community Plus <span class="text-slate-500">(community groups and nonprofits; the plan never drops below Plus while ticked)</span>
+          {listing?.compRequestedAt && <span class="mt-1 block text-amber-800">Asked for it: {listing.compRequestNote}</span>}
+        </span>
+      </label>
       <label class={label}>Free Featured through <span class="font-normal text-slate-500">(featured plan without Stripe only)</span>
         <input type="date" name="featuredUntil" value={admin.featuredUntil} class={field} />
-        <span class="mt-1 block text-xs font-normal text-slate-500">Empty = {FREE_FEATURED_MONTHS} months from today. The plan goes back to free the morning after this day.</span>
+        <span class="mt-1 block text-xs font-normal text-slate-500">Empty = {FREE_FEATURED_MONTHS} months from today. The plan drops back the morning after this day.</span>
       </label>
       <label class={label}>URL name <span class="font-normal text-slate-500">(/listing/…; empty = from the name)</span>
         <input name="slug" value={admin.slug} maxlength="120" class={field} />
@@ -124,15 +127,7 @@ const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' 
         <span class="mt-1 block text-xs font-normal text-slate-500">The owner must have a NewportHub account.</span>
       </label>
     </fieldset>
-    <fieldset slot="note" class="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
-      <legend class="px-1 text-sm font-semibold text-slate-700">Social profiles <span class="font-normal text-slate-500">(admin only; shown on the listing)</span></legend>
-      {SOCIAL_NETWORKS.map((n) => (
-        <label class={label}>{n.label}
-          <input name={`social_${n.key}`} value={social?.[n.key] ?? ''} maxlength="300" placeholder={`https://${n.hosts[0]}/…`} class={field} />
-        </label>
-      ))}
-      <p class="text-xs text-slate-500 sm:col-span-2">The Google link is added automatically from the imported Google place id.</p>
-    </fieldset>
+    <p slot="note" class="text-xs text-slate-500">The Google link is added automatically from the imported Google place id.</p>
     {listing?.logoR2Key && (
       <label slot="logo" class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" name="removeLogo" value="yes" /> Remove logo</label>
     )}

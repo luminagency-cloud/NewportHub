@@ -1,13 +1,16 @@
 import { and, asc, count, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { categories, claims, listingChanges, listings, pendingEdits, slugRedirects, towns, type Listing, type SocialLinks } from '../db/schema';
+import { categories, claims, listingChanges, listings, pendingEdits, posts, slugRedirects, towns, type Listing, type ListingChanges } from '../db/schema';
 import { adDay } from './ad-form';
 import { hasLiveSubscription } from './billing';
 import { refreshBreakouts } from './categories';
 import { db } from './db';
 import { featuredUntilOnSave } from './featured-rules';
+import { withGrant } from './plans';
 import { fieldChanges, type AdminFields, type ListingFormValues } from './listing-form';
-import { deleteMedia, uploadLogo } from './media';
+import { applyPhotoForm, photoFormInput } from './listing-photos';
+import { deleteMedia } from './media';
+import { photoKeySet, rebaseEditPhotos, unusedPhotoKeys } from './photos';
 import { slugify } from './slug';
 
 export const ADMIN_PAGE_SIZE = 50;
@@ -127,9 +130,8 @@ type SaveResult = { id: number; changed: number; logoError?: string } | { error:
 export async function saveAdminListing(
   id: number | null,
   v: ListingFormValues,
-  a: AdminFields & { ownerUserId: string | null; social: SocialLinks | null },
-  logo: FormDataEntryValue | null,
-  removeLogo: boolean,
+  a: AdminFields & { ownerUserId: string | null },
+  form: FormData,
   actor: AdminActor,
 ): Promise<SaveResult> {
   const current = id ? (await db().select().from(listings).where(eq(listings.id, id)).limit(1))[0] : undefined;
@@ -141,15 +143,20 @@ export async function saveAdminListing(
   else if (slug !== current?.slug && (await slugTaken(slug, id))) return { error: `The URL name “${slug}” is already used by another listing.` };
 
   const { suggestedCategory: _c, suggestedTown: _t, ...fields } = v;
+  const live = !!current && hasLiveSubscription(current);
+  const compTier = a.compPlus ? ('plus' as const) : null;
+  // Unticking the free grant also ends the Plus it gave, unless Stripe or a new plan choice says otherwise.
+  const tier = current?.compTier && !compTier && a.tier === 'plus' && current.tier === 'plus' && !live ? 'basic' : withGrant(a.tier, compTier);
   const next = {
     ...fields,
     slug,
     status: a.status,
-    tier: a.tier,
+    tier,
+    compTier,
+    ...(compTier ? { compRequestedAt: null, compRequestNote: null } : {}),
     // Free Featured end date: empty means six months from today (src/lib/featured-rules.ts).
-    featuredUntil: featuredUntilOnSave({ tier: a.tier, liveSubscription: !!current && hasLiveSubscription(current), input: a.featuredUntil, today: adDay() }),
+    featuredUntil: featuredUntilOnSave({ tier, liveSubscription: live, input: a.featuredUntil, today: adDay() }),
     ownerUserId: a.ownerUserId,
-    social: a.social,
     ...(current && a.ownerUserId !== current.ownerUserId ? { claimedAt: a.ownerUserId ? new Date() : null } : {}),
   };
 
@@ -158,16 +165,39 @@ export async function saveAdminListing(
     const [row] = await db().insert(listings).values({ ...next, claimedAt: a.ownerUserId ? new Date() : null }).returning({ id: listings.id });
     listingId = row!.id;
   }
-  const up = await uploadLogo(logo, listingId!);
-  const logoR2Key = up.key ?? (removeLogo ? null : (current?.logoR2Key ?? null));
+  // Admin can store hours, links, and extra photos on any plan. Basic hides the paid-only parts.
+  const applied = await applyPhotoForm(
+    listingId!,
+    { cover: current?.logoR2Key ?? null, extras: current?.photos ?? [] },
+    photoFormInput(form, true),
+  );
+  const logoR2Key = applied.error ? (current?.logoR2Key ?? null) : applied.photos.cover;
+  const photos = applied.error ? (current?.photos ?? null) : applied.photos.extras.length ? applied.photos.extras : null;
 
-  const { claimedAt: _ca, ...logged } = next;
-  const changes = fieldChanges(current ?? {}, { ...logged, logoR2Key });
-  if (current && !Object.keys(changes).length) return { id: listingId!, changed: 0, logoError: up.error };
+  const { claimedAt: _ca, compRequestedAt: _ra, compRequestNote: _rn, ...logged } = next as typeof next & { compRequestedAt?: null; compRequestNote?: null };
+  const changes = fieldChanges(current ?? {}, { ...logged, logoR2Key, photos });
+  if (current && !Object.keys(changes).length) return { id: listingId!, changed: 0, logoError: applied.error };
+
+  // Carry photo changes into a waiting owner edit, and collect uploads that no longer have a home.
+  const orphaned: string[] = [];
+  let rebased: { id: number; changes: ListingChanges } | undefined;
+  if (!applied.error && current) {
+    const [edit] = await db().select().from(pendingEdits).where(and(eq(pendingEdits.listingId, current.id), eq(pendingEdits.status, 'pending'))).limit(1);
+    if (edit) {
+      const after = { cover: logoR2Key, extras: photos ?? [] };
+      const nextChanges = rebaseEditPhotos(edit.changes, { cover: current.logoR2Key, extras: current.photos ?? [] }, after);
+      if (JSON.stringify(nextChanges) !== JSON.stringify(edit.changes)) {
+        rebased = { id: edit.id, changes: nextChanges };
+        const kept = new Set([logoR2Key, ...(photos ?? []), nextChanges.logoR2Key, ...(nextChanges.photos ?? [])]);
+        const had = photoKeySet(current.logoR2Key, current.photos);
+        orphaned.push(...[edit.changes.logoR2Key, ...(edit.changes.photos ?? [])].filter((k): k is string => !!k && !kept.has(k) && !had.has(k)));
+      }
+    }
+  }
 
   const now = new Date();
   await db().batch([
-    db().update(listings).set({ ...next, logoR2Key, updatedAt: now }).where(eq(listings.id, listingId!)),
+    db().update(listings).set({ ...next, logoR2Key, photos, updatedAt: now }).where(eq(listings.id, listingId!)),
     db().insert(listingChanges).values({ listingId: listingId!, userId: actor.id, userEmail: actor.email, action: current ? 'admin edit' : 'created by admin', changes }),
     ...(current && slug !== current.slug
       ? [
@@ -177,9 +207,12 @@ export async function saveAdminListing(
         ]
       : []),
   ]);
-  if (current?.logoR2Key && current.logoR2Key !== logoR2Key) await deleteMedia(current.logoR2Key);
+  if (rebased) await db().update(pendingEdits).set({ changes: rebased.changes }).where(eq(pendingEdits.id, rebased.id));
+  if (!applied.error && current) {
+    for (const key of [...unusedPhotoKeys(photoKeySet(current.logoR2Key, current.photos), photoKeySet(logoR2Key, photos)), ...orphaned]) await deleteMedia(key);
+  }
   await refreshBreakouts();
-  return { id: listingId!, changed: Object.keys(changes).length, logoError: up.error };
+  return { id: listingId!, changed: Object.keys(changes).length, logoError: applied.error };
 }
 
 /** Permanently delete a listing with its claims, open edits, redirects, stories (FK cascade), and logo. The change log keeps a record. */
@@ -188,9 +221,12 @@ export async function deleteAdminListing(id: number, actor: AdminActor): Promise
   if (!listing) return { error: 'That listing no longer exists.' };
   if (listing.stripeSubscriptionId && (listing.subscriptionStatus === 'active' || listing.subscriptionStatus === 'trialing' || listing.subscriptionStatus === 'past_due'))
     return { error: 'This listing has a live Stripe subscription. Cancel it in Stripe first, or hide the listing instead.' };
-  const editLogos = (await db().select({ changes: pendingEdits.changes }).from(pendingEdits).where(eq(pendingEdits.listingId, id)))
-    .map((e) => e.changes.logoR2Key)
-    .filter((k): k is string => !!k && k !== listing.logoR2Key);
+  const liveKeys = photoKeySet(listing.logoR2Key, listing.photos);
+  const editKeys = (await db().select({ changes: pendingEdits.changes }).from(pendingEdits).where(eq(pendingEdits.listingId, id)))
+    .flatMap((e) => [e.changes.logoR2Key, ...(e.changes.photos ?? [])])
+    .filter((k): k is string => !!k && !liveKeys.has(k));
+  // The posts rows go by cascade, so their picture keys are read first.
+  const postKeys = (await db().select({ key: posts.imageR2Key }).from(posts).where(eq(posts.listingId, id))).map((p) => p.key).filter((k): k is string => !!k);
   await db().batch([
     db().insert(listingChanges).values({
       listingId: id, userId: actor.id, userEmail: actor.email, action: 'deleted',
@@ -200,7 +236,7 @@ export async function deleteAdminListing(id: number, actor: AdminActor): Promise
     db().delete(pendingEdits).where(eq(pendingEdits.listingId, id)),
     db().delete(listings).where(eq(listings.id, id)),
   ]);
-  for (const key of [listing.logoR2Key, ...editLogos]) await deleteMedia(key);
+  for (const key of [...liveKeys, ...editKeys, ...postKeys]) await deleteMedia(key);
   await refreshBreakouts();
   return { ok: `Deleted “${listing.name}”.` };
 }

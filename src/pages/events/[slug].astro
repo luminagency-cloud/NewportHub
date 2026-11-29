@@ -1,0 +1,41 @@
+---
+// One event. The URL is /events/<id>-<words>; the id finds it and other words redirect.
+import Base from '../../layouts/Base.astro';
+import { liveEvent } from '../../lib/posts';
+import { eventPath, formatPostDay, timeRange } from '../../lib/post-rules';
+import { slugify } from '../../lib/slug';
+
+const id = Number(/^(\d+)(-|$)/.exec(Astro.params.slug ?? '')?.[1]);
+const row = id ? await liveEvent(id) : undefined;
+if (!row) return new Response(null, { status: 404 });
+const { post: e, townName, listingName, listingSlug } = row;
+const path = eventPath(e, slugify);
+if (Astro.url.pathname.replace(/\/$/, '') !== path) return Astro.redirect(path, 301);
+
+const image = e.imageR2Key ? new URL(`/media/${e.imageR2Key}`, Astro.site).href : undefined;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Event',
+  name: e.title,
+  description: e.details,
+  // Local time without an offset: schema.org reads it as the venue's own time.
+  startDate: e.startTime ? `${e.startDate}T${e.startTime}` : e.startDate,
+  endDate: e.endTime ? `${e.endDate}T${e.endTime}` : undefined,
+  image,
+  url: new URL(path, Astro.site).href,
+  location: { '@type': 'Place', name: e.venue, address: { '@type': 'PostalAddress', streetAddress: e.address ?? undefined, addressLocality: townName, addressRegion: 'RI', addressCountry: 'US' } },
+};
+---
+<Base title={`${e.title}, ${formatPostDay(e.startDate)}`} description={e.details} canonicalPath={path} ogImage={image}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
+  <p class="mb-3 text-sm"><a href="/events/" class="text-sky-700 hover:underline">All events</a></p>
+  <article class="max-w-3xl">
+    <h1 class="mb-3 text-4xl font-extrabold">{e.title}</h1>
+    <p class="text-xl font-semibold">{formatPostDay(e.startDate)}, {timeRange(e.startTime, e.endTime)}</p>
+    <p class="mb-6 text-lg">{[e.venue, e.address, townName].filter(Boolean).join(', ')}</p>
+    {image && <img src={image} alt="" class="mb-6 max-h-[32rem] w-auto rounded-md" />}
+    <p class="whitespace-pre-line">{e.details}</p>
+    {e.link && <p class="mt-6"><a href={e.link} rel="nofollow noopener" target="_blank" class="inline-block rounded-md bg-marigold px-6 py-3 font-semibold text-ink hover:bg-marigold-dark">Tickets and information</a></p>}
+    {listingSlug && <p class="mt-6">Posted for <a href={`/listing/${listingSlug}`} class="font-semibold text-sky-700 underline">{listingName}</a></p>}
+  </article>
+</Base>

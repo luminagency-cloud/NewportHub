@@ -1,0 +1,51 @@
+---
+// An owner's events and deals.
+import Base from '../../../layouts/Base.astro';
+import { ownerPosts, postableListings } from '../../../lib/posts';
+import { formatPostDay, POST_LABELS } from '../../../lib/post-rules';
+import { adDay } from '../../../lib/ad-form';
+
+const { userId } = Astro.locals.auth();
+const [mine, rows] = await Promise.all([postableListings(userId!), ownerPosts(userId!)]);
+const today = adDay();
+const done = Astro.url.searchParams.get('done');
+const notice = done === 'saved' ? 'Sent for review. It goes on the site once we approve it.' : done === 'deleted' ? 'Deleted.' : null;
+const state = (r: (typeof rows)[number]) => {
+  const p = r.post;
+  if (p.endDate < today) return 'Over';
+  if (p.status === 'pending') return 'Waiting for review';
+  if (p.status === 'rejected') return `Not approved${p.reviewNote ? `: ${p.reviewNote}` : ''}`;
+  return mine.some((l) => l.id === p.listingId) ? 'Approved' : 'Hidden: the business needs a Plus or Featured plan';
+};
+const button = 'rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800';
+---
+<Base title="My events and deals" noindex>
+  <p class="mb-2 text-sm"><a href="/account" class="text-sky-700 hover:underline">← My businesses</a></p>
+  <h1 class="mb-4 text-2xl font-bold">My events and deals</h1>
+  {notice && <p class="mb-4 rounded-md border border-sky-200 bg-sky-50 p-4 text-sm" role="status">{notice}</p>}
+  {mine.length ? (
+    <div class="mb-6 flex flex-wrap gap-3">
+      <a href="/account/posts/new?kind=event" class={button}>Add an event</a>
+      <a href="/account/posts/new?kind=deal" class={button}>Add a deal</a>
+    </div>
+  ) : (
+    <div class="mb-6 rounded-md bg-mist p-5">
+      <p class="mb-2">Events and deals come with the Plus and Featured plans, once your business is live on the site.</p>
+      <p>Go to <a href="/account" class="font-semibold text-sky-700 underline">My businesses</a> and choose “Change plan”. Community groups and nonprofits can ask for Plus for free on the same page.</p>
+    </div>
+  )}
+  {rows.length > 0 && (
+    <ul class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+      {rows.map((r) => (
+        <li class="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <p class="font-medium">{r.post.title}</p>
+            <p class="text-sm text-slate-600">{POST_LABELS[r.post.kind].one}, {formatPostDay(r.post.kind === 'event' ? r.post.startDate : r.post.endDate)}{r.listingName ? `, ${r.listingName}` : ''}</p>
+            <p class="text-sm">{state(r)}</p>
+          </div>
+          <a href={`/account/posts/${r.post.id}`} class="text-sm font-medium text-sky-700 hover:underline">Edit or delete</a>
+        </li>
+      ))}
+    </ul>
+  )}
+</Base>

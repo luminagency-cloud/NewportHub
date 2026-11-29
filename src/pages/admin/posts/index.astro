@@ -1,0 +1,111 @@
+---
+// Events and deals: review queue, upcoming list by date, home page picks, Facebook text.
+import Base from '../../../layouts/Base.astro';
+import AdminNav from '../../../components/AdminNav.astro';
+import { isAdmin } from '../../../lib/auth';
+import { adminPosts, postVersion, reviewPost, setHomePick } from '../../../lib/posts';
+import { eventPath, facebookText, formatPostDay, HOME_EVENTS, POST_LABELS, timeRange } from '../../../lib/post-rules';
+import { slugify } from '../../../lib/slug';
+
+if (!isAdmin(Astro.locals.auth().userId)) return new Response(null, { status: 404 });
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const id = Number(form.get('id'));
+  const action = String(form.get('action'));
+  let msg = 'Saved.';
+  if (action === 'approve' || action === 'reject') {
+    const note = String(form.get('note') ?? '').trim().slice(0, 300) || null;
+    const ok = await reviewPost(id, Number(form.get('version')), action === 'approve' ? 'approved' : 'rejected', note);
+    msg = ok ? (action === 'approve' ? 'Approved.' : 'Not approved.') : 'It was changed or already dealt with. Check the list again.';
+  } else if (action === 'pick' || action === 'unpick') await setHomePick(id, action === 'pick');
+  return Astro.redirect(`/admin/posts/?msg=${encodeURIComponent(msg)}`, 303);
+}
+
+const { pending, upcoming } = await adminPosts();
+const msg = Astro.url.searchParams.get('msg');
+const btn = 'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-sky-400';
+const when = (p: (typeof upcoming)[number]['post']) =>
+  p.kind === 'event' ? `${formatPostDay(p.startDate)}, ${timeRange(p.startTime, p.endTime)}` : `${formatPostDay(p.startDate)} to ${formatPostDay(p.endDate)}`;
+---
+<Base title="Events and deals" noindex>
+  <AdminNav current="posts" />
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <h1 class="text-2xl font-bold">Events and deals</h1>
+    <div class="flex gap-2">
+      <a href="/admin/posts/new?kind=event" class={btn}>Add an event</a>
+      <a href="/admin/posts/new?kind=deal" class={btn}>Add a deal</a>
+    </div>
+  </div>
+  {msg && <p class="mb-4 rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900" role="status">{msg}</p>}
+
+  <h2 class="mb-2 text-lg font-semibold">Waiting for review ({pending.length})</h2>
+  {pending.length === 0 && <p class="mb-8 text-slate-600">Nothing is waiting.</p>}
+  <ul class="mb-8 space-y-4">
+    {pending.map((r) => (
+      <li class="rounded-lg border border-slate-200 bg-white p-4">
+        <p class="font-semibold">{POST_LABELS[r.post.kind].one}: {r.post.title}</p>
+        <p class="text-sm text-slate-600">{[when(r.post), r.post.venue, r.townName, r.listingName].filter(Boolean).join(', ')}</p>
+        <p class="my-2 whitespace-pre-line text-sm">{r.post.details}</p>
+        {r.post.code && <p class="text-sm">Code: {r.post.code}</p>}
+        {r.post.link && <p class="text-sm"><a href={r.post.link} rel="noopener noreferrer" target="_blank" class="break-all text-sky-700 underline">{r.post.link}</a></p>}
+        {r.post.imageR2Key && <img src={`/media/${r.post.imageR2Key}`} alt="" class="my-2 max-h-48 rounded" />}
+        <form method="post" class="mt-3 flex flex-wrap items-center gap-2">
+          <input type="hidden" name="id" value={r.post.id} />
+          <input type="hidden" name="version" value={postVersion(r.post)} />
+          <input name="note" maxlength="300" placeholder="Reason, if not approving" aria-label="Reason" class="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm" />
+          <button name="action" value="approve" class="rounded-md bg-sky-700 px-3 py-1.5 text-sm font-medium text-white">Approve</button>
+          <button name="action" value="reject" class={btn}>Don't approve</button>
+          <a href={`/admin/posts/${r.post.id}`} class="text-sm text-sky-700 underline">Edit</a>
+        </form>
+      </li>
+    ))}
+  </ul>
+
+  <h2 class="mb-1 text-lg font-semibold">On the calendar</h2>
+  <p class="mb-3 text-sm text-slate-600">The home page shows up to {HOME_EVENTS} events from the next 7 days: your picks first, then the soonest. Owner posts stay hidden if the business is no longer on a paid plan.</p>
+  <ul class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+    {upcoming.map((r) => (
+      <li class="p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="font-medium">{POST_LABELS[r.post.kind].one}: {r.post.title}</p>
+            <p class="text-sm text-slate-600">{[when(r.post), r.townName, r.listingName].filter(Boolean).join(', ')}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            {r.post.kind === 'event' && (
+              <form method="post">
+                <input type="hidden" name="id" value={r.post.id} />
+                <button name="action" value={r.post.homePick ? 'unpick' : 'pick'} class={r.post.homePick ? 'rounded-md bg-marigold px-3 py-1.5 text-sm font-semibold' : btn} aria-pressed={r.post.homePick}>{r.post.homePick ? 'Home pick' : 'Pick for home'}</button>
+              </form>
+            )}
+            <a href={`/admin/posts/${r.post.id}`} class={btn}>Edit</a>
+          </div>
+        </div>
+        {r.post.kind === 'event' && (
+          <details class="mt-2 text-sm">
+            <summary class="cursor-pointer text-sky-700">Facebook text</summary>
+            <textarea readonly rows="7" aria-label="Facebook text" class="mt-2 w-full rounded-md border border-slate-300 p-2" data-copy-source>{facebookText({ ...r.post, townName: r.townName }, new URL(eventPath(r.post, slugify), Astro.site).href)}</textarea>
+            <button type="button" class={`mt-1 ${btn}`} data-copy>Copy for Facebook</button>
+          </details>
+        )}
+      </li>
+    ))}
+  </ul>
+</Base>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const text = button.parentElement?.querySelector<HTMLTextAreaElement>('[data-copy-source]');
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text.value);
+        button.textContent = 'Copied';
+      } catch {
+        text.select();
+        button.textContent = 'Press Ctrl+C to copy';
+      }
+    });
+  });
+</script>

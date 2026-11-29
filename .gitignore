@@ -3,6 +3,14 @@ dist/
 .astro/
 .wrangler/
 .dev.vars*
+!.dev.vars.example
 .env*
+!.env.example
 data/*.sql
 !data/sample-outscraper.csv
+
+# tokenade — per-project cache / scaffold flag / dedup refs
+.tokenade/
+
+# tokenade — legacy per-project embedding model cache (now global)
+.fastembed_cache/

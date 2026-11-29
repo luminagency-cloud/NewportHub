@@ -1,0 +1,18 @@
+---
+import type { PostRow } from '../lib/posts';
+import { eventPath, formatPostDay, timeRange } from '../lib/post-rules';
+import { slugify } from '../lib/slug';
+
+interface Props {
+  row: PostRow;
+}
+const { row: { post: e, townName } } = Astro.props;
+---
+<li class="relative flex flex-wrap gap-x-8 gap-y-1 border-b-2 border-ink py-5">
+  <p class="w-32 shrink-0 font-display text-2xl font-extrabold">{formatPostDay(e.startDate)}</p>
+  <div class="min-w-0 flex-1 basis-64">
+    <h3 class="text-xl font-semibold"><a href={eventPath(e, slugify)} class="after:absolute after:inset-0 hover:underline">{e.title}</a></h3>
+    <p>{[e.venue, townName, timeRange(e.startTime, e.endTime)].filter(Boolean).join(', ')}</p>
+  </div>
+  {e.imageR2Key && <img src={`/media/${e.imageR2Key}`} alt="" width="96" height="96" loading="lazy" class="h-24 w-24 rounded-md object-cover" />}
+</li>

@@ -41,40 +41,50 @@ const largeCard = !ogImage; // the site card is 1200×630; listing logos are sma
     {largeCard && <><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /></>}
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content={largeCard ? 'summary_large_image' : 'summary'} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400..700&display=swap" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {noindex && <meta name="robots" content="noindex" />}
     <slot name="head" />
   </head>
-  <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
-    <header class="border-b border-slate-200 bg-white">
-      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
-        <a href="/" class="text-xl font-bold tracking-tight text-sky-800">NewportHub</a>
-        <form action="/search" method="get" class="hidden flex-1 justify-end sm:flex">
+  <body class="flex min-h-screen flex-col bg-white text-ink antialiased">
+    <header class="bg-ink text-white">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4">
+        <a href="/" class="font-display text-2xl font-extrabold">NewportHub</a>
+        <nav aria-label="Main" class="flex flex-wrap items-center gap-x-6">
+          <a href="/events/" class="py-2 hover:underline">Events</a>
+          <a href="/deals/" class="py-2 hover:underline">Deals</a>
+          <a href="/#places" class="py-2 hover:underline">Places</a>
+          <a href="/#towns" class="py-2 hover:underline">Towns</a>
+        </nav>
+        <form action="/search" method="get" class="hidden flex-1 justify-end md:flex">
           <input
             name="q"
             type="search"
             placeholder="Search businesses"
             aria-label="Search businesses"
-            class="w-full max-w-xs rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+            class="w-full max-w-xs rounded-md bg-white px-3 py-2 text-sm text-ink"
           />
         </form>
-        <nav class="flex shrink-0 items-center gap-3 text-sm">
+        <div class="ml-auto flex shrink-0 items-center gap-4 text-sm md:ml-0">
           <Show when="signed-in">
-            <a href="/account" class="font-medium text-sky-800 hover:underline">My listings</a>
+            <a href="/account" class="py-2 font-semibold text-marigold hover:underline">My businesses</a>
             <UserButton />
           </Show>
           <Show when="signed-out">
-            <a href="/login" class="font-medium text-sky-800 hover:underline">Business owners: sign in</a>
+            <a href="/login" class="py-2 font-semibold text-marigold hover:underline">Business owners: sign in</a>
           </Show>
-        </nav>
+        </div>
       </div>
     </header>
-    <main class="mx-auto max-w-6xl px-4 py-8">
+    {Astro.slots.has('hero') && <slot name="hero" />}
+    <main class="mx-auto w-full max-w-6xl grow px-4 py-8">
       <slot />
     </main>
-    <footer class="border-t border-slate-200 py-8 text-center text-sm text-slate-500">
-      © {new Date().getFullYear()} NewportHub · Newport County, Rhode Island
-      <p class="mt-2 text-xs text-slate-400">Site version {__SITE_VERSION__}</p>
+    <footer class="bg-mist px-4 py-10 text-center text-sm">
+      © {new Date().getFullYear()} NewportHub, a local guide to Newport County, Rhode Island
+      <p class="mt-2 text-xs text-slate-600">Site version {__SITE_VERSION__}</p>
     </footer>
   </body>
 </html>

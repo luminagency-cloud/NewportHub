@@ -6,7 +6,12 @@ export type Hours = Partial<Record<Weekday, { open: string; close: string }[]>>;
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 
-export const TIERS = ['free', 'featured', 'premium'] as const;
+/**
+ * Plan keys. Renamed from free / featured / premium (see drizzle/migrations/0017_plan_tiers.sql):
+ * free → basic, featured (the old middle plan) → plus, premium → featured (the new top plan).
+ */
+export const TIERS = ['basic', 'plus', 'featured'] as const;
+export type Tier = (typeof TIERS)[number];
 /** hidden: taken off the site by the admin (the normal alternative to deleting). */
 export const STATUSES = ['pending', 'published', 'rejected', 'hidden'] as const;
 export const REVIEW_STATUSES = ['pending', 'approved', 'rejected'] as const;
@@ -81,10 +86,18 @@ export const listings = sqliteTable(
     email: text('email'),
     description: text('description'),
     hours: text('hours', { mode: 'json' }).$type<Hours>(),
+    /** Paid plans only on the public site. Kept when a listing drops to Basic. */
+    /** Unused since 0021 moved it into `social`. Kept so a link on no known network is not lost. */
+    socialUrl: text('social_url'),
+    menuUrl: text('menu_url'),
+    bookingUrl: text('booking_url'),
     lat: real('lat'),
     lng: real('lng'),
+    /** Cover image. Also the logo on cards. Basic listings have this one image. */
     logoR2Key: text('logo_r2_key'),
-    tier: text('tier', { enum: TIERS }).notNull().default('free'),
+    /** Up to 3 more photos (Plus and Featured). Hidden on Basic; not deleted on downgrade. */
+    photos: text('photos', { mode: 'json' }).$type<string[]>(),
+    tier: text('tier', { enum: TIERS }).notNull().default('basic'),
     status: text('status', { enum: STATUSES }).notNull().default('pending'),
     ownerUserId: text('owner_user_id'),
     claimedAt: integer('claimed_at', { mode: 'timestamp' }),
@@ -98,9 +111,14 @@ export const listings = sqliteTable(
     checkoutSessionId: text('checkout_session_id'),
     /** Free Featured plan: last day it shows (YYYY-MM-DD, America/New_York, inclusive). Null = no end. See src/lib/featured-rules.ts. */
     featuredUntil: text('featured_until'),
+    /** A paid plan given free by the admin (community groups, LA-366). Stripe syncs never drop below it. */
+    compTier: text('comp_tier', { enum: ['plus'] }),
+    /** Set when an owner asks for the free community plan; cleared when the admin decides. */
+    compRequestedAt: integer('comp_requested_at', { mode: 'timestamp' }),
+    compRequestNote: text('comp_request_note'),
     /** Google place id from the import source. Lets the seed script re-run without duplicates. */
     sourcePlaceId: text('source_place_id').unique(),
-    /** Social profile links (admin-set; see src/lib/social.ts). Null = none. */
+    /** Social profile links, one per network (see src/lib/social.ts). Paid plans only on the public site. Null = none. */
     social: text('social', { mode: 'json' }).$type<SocialLinks>(),
     /** Google attributes (accessibility, ownership, …) from Outscraper's `about`. Import-only. */
     attributes: text('attributes', { mode: 'json' }).$type<ListingAttributes>(),
@@ -173,7 +191,20 @@ export const claims = sqliteTable(
 export type ListingChanges = Partial<
   Pick<
     typeof listings.$inferInsert,
-    'name' | 'categoryId' | 'townId' | 'address' | 'phone' | 'website' | 'email' | 'description' | 'hours' | 'logoR2Key'
+    | 'name'
+    | 'categoryId'
+    | 'townId'
+    | 'address'
+    | 'phone'
+    | 'website'
+    | 'email'
+    | 'description'
+    | 'hours'
+    | 'social'
+    | 'menuUrl'
+    | 'bookingUrl'
+    | 'logoR2Key'
+    | 'photos'
   >
 >;
 
@@ -290,6 +321,57 @@ export const stories = sqliteTable(
   (t) => [index('stories_listing_idx').on(t.listingId), index('stories_status_published_idx').on(t.status, t.publishedAt)],
 );
 
+export const POST_KINDS = ['event', 'deal'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+
+/**
+ * Events and deals (LA-194, LA-364). Owners on a paid plan submit them for review; the admin can
+ * post anything. Visibility rules: livePost() in src/lib/posts.ts.
+ */
+export const posts = sqliteTable(
+  'posts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    kind: text('kind', { enum: POST_KINDS }).notNull(),
+    title: text('title').notNull(),
+    details: text('details').notNull(),
+    /** YYYY-MM-DD, America/New_York. An event is one day: endDate = startDate. */
+    startDate: text('start_date').notNull(),
+    endDate: text('end_date').notNull(),
+    /** HH:MM, events only. */
+    startTime: text('start_time'),
+    endTime: text('end_time'),
+    venue: text('venue'),
+    address: text('address'),
+    townId: integer('town_id').notNull().references(() => towns.id),
+    listingId: integer('listing_id').references(() => listings.id, { onDelete: 'cascade' }),
+    /** Tickets or more information. */
+    link: text('link'),
+    /** Coupon code or "show this" text, deals only. */
+    code: text('code'),
+    imageR2Key: text('image_r2_key'),
+    status: text('status', { enum: REVIEW_STATUSES }).notNull().default('pending'),
+    reviewNote: text('review_note'),
+    /** Null: entered by the admin. */
+    ownerUserId: text('owner_user_id'),
+    /** Admin's pick for the home page. */
+    homePick: integer('home_pick', { mode: 'boolean' }).notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index('posts_live_idx').on(t.kind, t.status, t.endDate), index('posts_listing_idx').on(t.listingId), index('posts_owner_idx').on(t.ownerUserId, t.createdAt)],
+);
+
+/** One row per new event or deal an owner submits. Kept when the post is deleted: the daily limit counts it. */
+export const postSubmissions = sqliteTable(
+  'post_submissions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: text('user_id').notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [index('post_submissions_user_idx').on(t.userId, t.createdAt)],
+);
+
 export type Category = typeof categories.$inferSelect;
 export type Town = typeof towns.$inferSelect;
 export type Listing = typeof listings.$inferSelect;
@@ -297,3 +379,4 @@ export type Claim = typeof claims.$inferSelect;
 export type PendingEdit = typeof pendingEdits.$inferSelect;
 export type BannerAd = typeof bannerAds.$inferSelect;
 export type Story = typeof stories.$inferSelect;
+export type Post = typeof posts.$inferSelect;

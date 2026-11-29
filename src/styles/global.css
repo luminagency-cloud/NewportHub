@@ -1,1 +1,38 @@
 @import "tailwindcss";
+
+/*
+ * NewportHub look (LA-203): harbor ink, marigold, mist. The `sky` scale is redefined, so every
+ * page that already uses sky-* utilities picks up the harbor teal.
+ */
+@theme {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui, sans-serif;
+
+  --color-sky-50: #eef6f7;
+  --color-sky-100: #e0eef0;
+  --color-sky-200: #c2dde1;
+  --color-sky-300: #93c1c8;
+  --color-sky-400: #4f98a4;
+  --color-sky-500: #217b89;
+  --color-sky-600: #106b7a;
+  --color-sky-700: #0a6475;
+  --color-sky-800: #0b4655;
+  --color-sky-900: #0b2d39;
+
+  --color-ink: #0b2d39;
+  --color-ink-soft: #cfe3e6;
+  --color-marigold: #ffc933;
+  --color-marigold-dark: #efb40f;
+  --color-mist: #e3eff0;
+}
+
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-sky-500);
+    outline-offset: 2px;
+  }
+}

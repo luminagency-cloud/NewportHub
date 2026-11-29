@@ -1,10 +1,23 @@
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
-import { categories, claims, listingChanges, listings, pendingEdits, retiredSlugs, towns, type ListingChanges } from '../db/schema';
+import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { categories, claims, listingChanges, listings, pendingEdits, retiredSlugs, towns, type Listing, type ListingChanges } from '../db/schema';
 import { refreshBreakouts } from './categories';
 import { db } from './db';
+import { withGrant } from './plans';
 import { fieldChanges } from './listing-form';
 import { deleteMedia } from './media';
+import { photoKeySet, unusedPhotoKeys } from './photos';
 import { RESERVED_SLUGS, slugify } from './slug';
+
+const photoSet = (l: Pick<Listing, 'logoR2Key' | 'photos'>) => photoKeySet(l.logoR2Key, l.photos);
+
+/** Keys an edit introduced that are not on the live listing, so a rejection can delete them. */
+function pendingOnlyKeys(listing: Listing, changes: ListingChanges): string[] {
+  const live = photoSet(listing);
+  const pending = new Set<string>();
+  if ('logoR2Key' in changes && changes.logoR2Key) pending.add(changes.logoR2Key);
+  if ('photos' in changes) for (const key of changes.photos ?? []) if (key) pending.add(key);
+  return [...pending].filter((key) => !live.has(key));
+}
 
 /** The three moderation queues, oldest first. */
 export async function moderationQueues() {
@@ -178,7 +191,9 @@ export async function approveEdit(editId: number, adminId: string): Promise<Resu
       changes: fieldChanges(row.listing, changes),
     }),
   ]);
-  if (changes.logoR2Key && changes.logoR2Key !== row.listing.logoR2Key) await deleteMedia(row.listing.logoR2Key);
+  const mergedCover = 'logoR2Key' in changes ? (changes.logoR2Key ?? null) : row.listing.logoR2Key;
+  const mergedExtras = 'photos' in changes ? (changes.photos ?? []) : (row.listing.photos ?? []);
+  for (const key of unusedPhotoKeys(photoSet(row.listing), photoKeySet(mergedCover, mergedExtras))) await deleteMedia(key);
   if (changes.categoryId) await refreshBreakouts();
   return { ok: `Applied edit to “${row.listing.name}”.` };
 }
@@ -196,7 +211,29 @@ export async function rejectEdit(editId: number, adminId: string, note: string |
     .update(pendingEdits)
     .set({ status: 'rejected', reviewNote: note, reviewedBy: adminId, reviewedAt: new Date() })
     .where(eq(pendingEdits.id, editId));
-  const logo = row.edit.changes.logoR2Key;
-  if (logo && logo !== row.listing.logoR2Key) await deleteMedia(logo);
+  for (const key of pendingOnlyKeys(row.listing, row.edit.changes)) await deleteMedia(key);
   return { ok: `Rejected edit to “${row.listing.name}”.` };
+}
+
+/** Owners waiting on a decision about free community Plus (LA-366). */
+export async function communityRequests() {
+  return db()
+    .select({ id: listings.id, name: listings.name, slug: listings.slug, tier: listings.tier, note: listings.compRequestNote, askedAt: listings.compRequestedAt })
+    .from(listings)
+    .where(isNotNull(listings.compRequestedAt))
+    .orderBy(asc(listings.compRequestedAt));
+}
+
+export async function decideCommunity(id: number, approve: boolean, adminId: string): Promise<{ ok: string } | { error: string }> {
+  const [l] = await db().select().from(listings).where(and(eq(listings.id, id), isNotNull(listings.compRequestedAt))).limit(1);
+  if (!l) return { error: 'That request was already handled.' };
+  const tier = approve ? withGrant(l.tier, 'plus') : l.tier;
+  await db()
+    .update(listings)
+    .set({ compRequestedAt: null, compRequestNote: null, ...(approve ? { compTier: 'plus' as const, tier, updatedAt: new Date() } : {}) })
+    .where(eq(listings.id, id));
+  if (approve) {
+    await db().insert(listingChanges).values({ listingId: id, userId: adminId, action: 'free community plus approved', changes: { tier: [l.tier, tier], compTier: [l.compTier, 'plus'] } });
+  }
+  return { ok: approve ? `“${l.name}” now has free Plus.` : `Declined the request from “${l.name}”.` };
 }
