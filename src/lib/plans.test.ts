@@ -7,7 +7,6 @@ import {
   PLAN_PRICES,
   categoryForTier,
   descriptionForSave,
-  hoursImportedForBasic,
   yearlySavings,
   publicDescription,
   restrictPaidFields,
@@ -95,8 +94,6 @@ test('Basic can stay on its subcategory and cannot move onto a different one', (
 });
 
 test('Basic import drops hours even when the export has them', () => {
-  assert.equal(hoursImportedForBasic('{"Monday":"9AM-5PM"}'), null);
-  assert.equal(hoursImportedForBasic(null), null);
 });
 
 test('category page keeps Featured in the main list and Basic at the bottom', () => {

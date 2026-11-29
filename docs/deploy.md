@@ -29,3 +29,15 @@ files they hold open. Secrets are not part of it (`npx wrangler secret list` sho
 `npm run preview` passes `--local-upstream 127.0.0.1:8787`: without it, wrangler dev rewrites the
 request host to the custom domain in `routes`, and Clerk redirects signed-in requests to the real
 newporthub.com.
+
+## Deploying and rolling back across migration 0017 (plan rename)
+
+0017 renames stored plan values, so it is the one migration that is not purely additive: older code
+does not know `basic`. Deploy it at a quiet time.
+
+- Before the first deploy that includes it, back up:
+  `npx wrangler d1 export DB --remote --output <file outside the repo>.sql`.
+- To roll back to code older than 2.15.0: `npx wrangler rollback`, then
+  `npx wrangler d1 execute DB --remote --file drizzle/rollback/0017_down.sql`.
+- Before deploying the new code again:
+  `npx wrangler d1 execute DB --remote --file drizzle/rollback/0017_up_again.sql`.

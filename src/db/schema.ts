@@ -360,6 +360,17 @@ export const posts = sqliteTable(
   (t) => [index('posts_live_idx').on(t.kind, t.status, t.endDate), index('posts_listing_idx').on(t.listingId), index('posts_owner_idx').on(t.ownerUserId, t.createdAt)],
 );
 
+/** One row per new event or deal an owner submits. Kept when the post is deleted: the daily limit counts it. */
+export const postSubmissions = sqliteTable(
+  'post_submissions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: text('user_id').notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [index('post_submissions_user_idx').on(t.userId, t.createdAt)],
+);
+
 export type Category = typeof categories.$inferSelect;
 export type Town = typeof towns.$inferSelect;
 export type Listing = typeof listings.$inferSelect;

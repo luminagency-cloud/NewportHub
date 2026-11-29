@@ -19,7 +19,12 @@ paths:
   any linked business published. An owner's post (`owner_user_id` set) also needs that person to still
   own the business and the business to be Plus or Featured. A downgrade hides posts; it never deletes
   them. Admin posts (`owner_user_id` null) need neither.
-- Every owner save returns the post to review. Admin saves are live at once. Owners: 10 new posts a day.
+- Every owner save returns the post to review. Admin saves are live at once. An approval names the
+  version it saw (`updated_at`, which every save moves forward), so a later edit is never approved unseen.
+- Owners: 10 new posts a day, counted in `post_submissions` (one insert that checks and records), so
+  deleting posts does not reset it.
+- `/events/` shows 50 per page; the sitemap lists every event. Tests: `server-rules.test.ts` runs the
+  real code on a migrated in-memory database (`test-d1.ts`); extend it for server rules.
 - Home page: at most 4 events from the next 7 days (admin picks first, then soonest) and 3 deals. Empty
   sections are hidden, and the "this week" headline shows only when there are events. The home page
   teases; `/events/` is the calendar.

@@ -45,6 +45,11 @@ SQLite cannot change the column default without a rebuild, so a trigger rewrites
 - Community groups and some nonprofits ask on the plan page (`comp_requested_at`, `comp_request_note`).
   David approves each by hand in Moderation, or ticks "Free community Plus" on the admin listing page.
 - `listings.comp_tier = 'plus'` is a floor (`withGrant()` in `plans.ts`): Stripe syncs, the daily free
-  Featured job, and the "Continue with Basic" button never take the listing below it.
+  Featured job, and a failed payment never take the listing below it. A listing cannot buy the plan
+  it has free.
+- **The Basic card on the plan page never changes the plan.** A paid plan is cancelled in the Stripe
+  portal; a plan without Stripe was given by the admin, and only the admin removes it.
+- Admin photo changes are carried into a waiting owner edit (`rebaseEditPhotos`), so approving it
+  cannot restore a deleted file.
 - Optional Featured discount: `STRIPE_COUPON_COMMUNITY` (a Stripe coupon id; the size is set in
   Stripe) is applied at checkout when a listing with the grant chooses Featured. Unset = no discount.

@@ -21,7 +21,6 @@ import { parse } from 'csv-parse/sync';
 import { readSheet } from 'read-excel-file/node';
 import { SERVICE_STATE, SERVICE_TOWNS } from '../src/data/taxonomy';
 import { mapSourceCategory, REFRESH_BREAKOUTS_SQL } from '../src/lib/category-rules';
-import { hoursImportedForBasic } from '../src/lib/plans';
 import { slugify } from '../src/lib/slug';
 import { parseAbout } from '../src/lib/attributes';
 import { wrangler } from './wrangler';
@@ -171,9 +170,6 @@ for (const [i, row] of rows.entries()) {
     takenSlugs.add(slug);
     if (placeId) slugByPlace.set(placeId, slug);
   }
-
-  // Basic imports never store hours. Passing the column through hoursImportedForBasic keeps that rule in one place.
-  hoursImportedForBasic(val(row, 'working_hours', 'hours'));
 
   const lat = Number(val(row, 'latitude'));
   const lng = Number(val(row, 'longitude'));

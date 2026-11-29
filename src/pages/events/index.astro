@@ -4,12 +4,20 @@ import EventRow from '../../components/EventRow.astro';
 import { liveEvents } from '../../lib/posts';
 import { WHEN, type When } from '../../lib/post-rules';
 import { allTowns } from '../../lib/queries';
+import { pageParam } from '../../lib/params';
 
 const towns = await allTowns();
 const town = towns.find((t) => t.slug === Astro.url.searchParams.get('town'));
 const asked = Astro.url.searchParams.get('when') as When;
 const when: When = WHEN.includes(asked) ? asked : 'all';
-const events = await liveEvents({ when, townId: town?.id });
+const page = pageParam(Astro.url);
+const { rows: events, more } = await liveEvents({ when, townId: town?.id, page });
+const pageHref = (n: number) => {
+  const u = new URL(Astro.url);
+  if (n === 1) u.searchParams.delete('page');
+  else u.searchParams.set('page', String(n));
+  return u.pathname + u.search;
+};
 const labels: Record<When, string> = { all: 'All upcoming', today: 'Today', week: 'Next 7 days', weekend: 'This weekend' };
 const href = (w: When, t = town?.slug) => {
   const q = new URLSearchParams({ ...(w !== 'all' && { when: w }), ...(t && { town: t }) }).toString();
@@ -30,6 +38,12 @@ const chip = (on: boolean) => `inline-block rounded-full border px-4 py-2 ${on ?
     <ul>{events.map((row) => <EventRow row={row} />)}</ul>
   ) : (
     <p class="rounded-md bg-mist p-6">No events are listed for this choice yet. Try another date or town.</p>
+  )}
+  {(page > 1 || more) && (
+    <nav class="mt-6 flex justify-center gap-6" aria-label="Pagination">
+      {page > 1 && <a href={pageHref(page - 1)} class="font-semibold text-sky-700 underline">Earlier events</a>}
+      {more && <a href={pageHref(page + 1)} class="font-semibold text-sky-700 underline">Later events</a>}
+    </nav>
   )}
   <section class="mt-12 rounded-md bg-ink p-8 text-white">
     <h2 class="mb-2 text-2xl font-extrabold">Putting something on?</h2>

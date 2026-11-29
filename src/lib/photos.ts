@@ -1,5 +1,5 @@
 /** Cover + up to 3 extra photos. Pure, so downgrade behaviour can be unit-tested. */
-import { MAX_EXTRA_PHOTOS, type Tier, isPaid } from './plans';
+import { MAX_EXTRA_PHOTOS } from './plans';
 
 export interface PhotoSet {
   /** Cover image. This is the listing logo. */
@@ -16,10 +16,6 @@ export interface PhotoAction {
   promoteKey: string | null;
   replacementCoverKey: string | null;
   removeCover: boolean;
-}
-
-export function emptyPhotos(): PhotoSet {
-  return { cover: null, extras: [] };
 }
 
 export function photoKeySet(cover: string | null | undefined, extras: readonly string[] | null | undefined): Set<string> {
@@ -86,8 +82,4 @@ export function rebaseEditPhotos<T extends { logoR2Key?: string | null; photos?:
     out.photos = extras.length ? extras : null;
   }
   return out;
-}
-
-export function allowExtraPhotos(tier: Tier): boolean {
-  return isPaid(tier);
 }

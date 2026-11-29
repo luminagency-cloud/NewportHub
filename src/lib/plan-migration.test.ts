@@ -81,3 +81,16 @@ test('0017 keeps redirects, stats, claims, and edits while renaming tiers', () =
   const inserted = db.prepare("SELECT tier FROM listings WHERE slug = 'omitted-tier'").get() as { tier: string };
   assert.equal(inserted.tier, 'basic');
 });
+
+test('the 0017 rollback restores the old plan names, and redo brings the new ones back', () => {
+  const db = freshDatabase();
+  const tiers = () => rows(db, 'SELECT tier FROM listings ORDER BY id');
+  const before = tiers();
+  applyMigration(db, '0017_plan_tiers.sql');
+  const after = tiers();
+  const script = (name: string) => db.exec(readFileSync(new URL(`../rollback/${name}`, migrationsDir), 'utf8'));
+  script('0017_down.sql');
+  assert.deepEqual(tiers(), before);
+  script('0017_up_again.sql');
+  assert.deepEqual(tiers(), after);
+});

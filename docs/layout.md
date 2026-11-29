@@ -9,6 +9,7 @@ src/lib/hours.ts          hours JSON → display rows and schema.org openingHour
 src/lib/slug.ts           slugify() and RESERVED_SLUGS
 src/pages/[slug]/index.astro   /[parent]/, /[subcategory]/ (only if broken out, else 301 to parent), or /[town]/
 src/pages/[slug]/[town].astro  /[category]/[town]/ (same redirect rule)
+src/lib/test-d1.ts             test helper: server code against an in-memory database (server-rules.test.ts)
 src/lib/post-rules.ts          pure: event and deal form, date windows, home limits, Facebook text (unit-tested)
 src/lib/posts.ts               events and deals: public reads (livePost), owner and admin writes
 src/pages/events/, deals/      public events (list + one page each) and deals

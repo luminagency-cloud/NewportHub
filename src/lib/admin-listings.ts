@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { categories, claims, listingChanges, listings, pendingEdits, slugRedirects, towns, type Listing, type ListingChanges, type SocialLinks } from '../db/schema';
+import { categories, claims, listingChanges, listings, pendingEdits, posts, slugRedirects, towns, type Listing, type ListingChanges, type SocialLinks } from '../db/schema';
 import { adDay } from './ad-form';
 import { hasLiveSubscription } from './billing';
 import { refreshBreakouts } from './categories';
@@ -226,6 +226,8 @@ export async function deleteAdminListing(id: number, actor: AdminActor): Promise
   const editKeys = (await db().select({ changes: pendingEdits.changes }).from(pendingEdits).where(eq(pendingEdits.listingId, id)))
     .flatMap((e) => [e.changes.logoR2Key, ...(e.changes.photos ?? [])])
     .filter((k): k is string => !!k && !liveKeys.has(k));
+  // The posts rows go by cascade, so their picture keys are read first.
+  const postKeys = (await db().select({ key: posts.imageR2Key }).from(posts).where(eq(posts.listingId, id))).map((p) => p.key).filter((k): k is string => !!k);
   await db().batch([
     db().insert(listingChanges).values({
       listingId: id, userId: actor.id, userEmail: actor.email, action: 'deleted',
@@ -235,7 +237,7 @@ export async function deleteAdminListing(id: number, actor: AdminActor): Promise
     db().delete(pendingEdits).where(eq(pendingEdits.listingId, id)),
     db().delete(listings).where(eq(listings.id, id)),
   ]);
-  for (const key of [...liveKeys, ...editKeys]) await deleteMedia(key);
+  for (const key of [...liveKeys, ...editKeys, ...postKeys]) await deleteMedia(key);
   await refreshBreakouts();
   return { ok: `Deleted “${listing.name}”.` };
 }

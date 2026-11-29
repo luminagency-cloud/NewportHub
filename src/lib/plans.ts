@@ -132,15 +132,6 @@ export function restrictPaidFields<T extends PaidContent>(tier: Tier, next: T, s
   };
 }
 
-/**
- * Imports always create Basic listings. Hours in the export (`working_hours` and similar)
- * are ignored on purpose, even when the cell is filled in.
- */
-export function hoursImportedForBasic(workingHours: string | null | undefined): null {
-  void workingHours;
-  return null;
-}
-
 /** Fisher–Yates. Pass `random` in tests. Featured rows use this once per page view. */
 export function shuffle<T>(items: readonly T[], random: () => number = Math.random): T[] {
   const out = [...items];

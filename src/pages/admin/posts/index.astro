@@ -3,7 +3,7 @@
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
 import { isAdmin } from '../../../lib/auth';
-import { adminPosts, reviewPost, setHomePick } from '../../../lib/posts';
+import { adminPosts, postVersion, reviewPost, setHomePick } from '../../../lib/posts';
 import { eventPath, facebookText, formatPostDay, HOME_EVENTS, POST_LABELS, timeRange } from '../../../lib/post-rules';
 import { slugify } from '../../../lib/slug';
 
@@ -16,8 +16,8 @@ if (Astro.request.method === 'POST') {
   let msg = 'Saved.';
   if (action === 'approve' || action === 'reject') {
     const note = String(form.get('note') ?? '').trim().slice(0, 300) || null;
-    const ok = await reviewPost(id, action === 'approve' ? 'approved' : 'rejected', note);
-    msg = ok ? (action === 'approve' ? 'Approved.' : 'Not approved.') : 'Someone already dealt with that one.';
+    const ok = await reviewPost(id, Number(form.get('version')), action === 'approve' ? 'approved' : 'rejected', note);
+    msg = ok ? (action === 'approve' ? 'Approved.' : 'Not approved.') : 'It was changed or already dealt with. Check the list again.';
   } else if (action === 'pick' || action === 'unpick') await setHomePick(id, action === 'pick');
   return Astro.redirect(`/admin/posts/?msg=${encodeURIComponent(msg)}`, 303);
 }
@@ -52,6 +52,7 @@ const when = (p: (typeof upcoming)[number]['post']) =>
         {r.post.imageR2Key && <img src={`/media/${r.post.imageR2Key}`} alt="" class="my-2 max-h-48 rounded" />}
         <form method="post" class="mt-3 flex flex-wrap items-center gap-2">
           <input type="hidden" name="id" value={r.post.id} />
+          <input type="hidden" name="version" value={postVersion(r.post)} />
           <input name="note" maxlength="300" placeholder="Reason, if not approving" aria-label="Reason" class="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm" />
           <button name="action" value="approve" class="rounded-md bg-sky-700 px-3 py-1.5 text-sm font-medium text-white">Approve</button>
           <button name="action" value="reject" class={btn}>Don't approve</button>

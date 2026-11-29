@@ -354,7 +354,7 @@ export async function sitemapEntries(): Promise<{ path: string; lastmod: Date | 
     touch('/stories/', s.lastmod);
     touch(`/stories/${s.slug}`, s.lastmod);
   }
-  for (const { post } of await liveEvents()) {
+  for (const { post } of (await liveEvents()).rows) {
     touch('/events/', post.updatedAt);
     touch(eventPath(post, slugify), post.updatedAt);
   }
