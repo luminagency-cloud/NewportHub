@@ -1,6 +1,6 @@
 {
   "name": "newporthub",
-  "version": "2.16.4",
+  "version": "2.16.5",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",

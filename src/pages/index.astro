@@ -12,7 +12,7 @@ import { allTowns, categoryTree, publishedStories } from '../lib/queries';
 
 const [tree, towns, latestStories, { events, deals }] = await Promise.all([categoryTree(), allTowns(), publishedStories(4), homePosts()]);
 // The headline only promises this week's events when there are some to show.
-const headline = events.length ? 'What’s happening around Newport this week' : 'Find it local around Newport';
+const headline = events.length ? 'What’s happening around Newport this week' : 'Find it in Newport County';
 const intro = events.length ? 'Events, deals, and local businesses' : 'Businesses and services';
 // Every category with listings gets the same weight, alphabetically: this is a full directory.
 const places = tree.filter((p) => p.total > 0);
