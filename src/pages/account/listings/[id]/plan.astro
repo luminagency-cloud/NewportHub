@@ -8,7 +8,7 @@ import { billingEnabled, createCheckout, createPortal, hasLiveSubscription, tier
 import { isBillingInterval, priceConfigured, type BillingInterval, type PaidTier } from '../../../../lib/billing-tier';
 import { db } from '../../../../lib/db';
 import { getListing } from '../../../../lib/owner';
-import { PLAN_PRICES, TIER_LABELS, withGrant, yearlySavings } from '../../../../lib/plans';
+import { PLAN_PRICES, TIER_LABELS, yearlySavings } from '../../../../lib/plans';
 import { listings } from '../../../../db/schema';
 
 const user = (await sessionUser(Astro))!;
@@ -40,18 +40,17 @@ if (Astro.request.method === 'POST') {
       return Astro.redirect('/account?done=community-asked', 303);
     }
   } else if (plan === 'basic') {
-    // A free community grant keeps Plus.
-    const next = withGrant('basic', listing.compTier);
-    if (listing.tier !== next) {
-      await db().update(listings).set({ tier: next, featuredUntil: null, updatedAt: new Date() }).where(eq(listings.id, listing.id));
-    }
-    return Astro.redirect(next === 'basic' ? '/account?done=plan-basic' : '/account', 303);
+    // Never changes the plan. A paid plan is cancelled in the Stripe portal (above); a plan without
+    // Stripe was given by the admin, and only the admin takes it back.
+    return Astro.redirect(listing.tier === 'basic' ? '/account?done=plan-basic' : '/account', 303);
   }
   const interval = String(form.get('interval') ?? '');
   if (plan === 'community') {
     // Handled above; only reached when the note was empty.
   } else if ((plan !== 'plus' && plan !== 'featured') || !isBillingInterval(interval)) {
     error = 'Choose Basic, Plus, or Featured.';
+  } else if (plan === listing.compTier) {
+    error = 'You already have that plan for free.';
   } else if (listing.status !== 'published') {
     error = 'A paid plan starts once the listing is live.';
   } else if (!billingEnabled() || !priceConfigured(tierConfig(), plan, interval)) {
@@ -71,7 +70,7 @@ const billing = billingEnabled();
 const config = tierConfig();
 const from = Astro.url.searchParams.get('from');
 const logoRefused = Astro.url.searchParams.get('logo') === '1';
-const offered = (tier: PaidTier, interval: BillingInterval) => billing && published && priceConfigured(config, tier, interval);
+const offered = (tier: PaidTier, interval: BillingInterval) => billing && published && tier !== listing.compTier && priceConfigured(config, tier, interval);
 const plusSave = yearlySavings(PLAN_PRICES.plus.month, PLAN_PRICES.plus.year);
 const featuredSave = yearlySavings(PLAN_PRICES.featured.month, PLAN_PRICES.featured.year);
 
@@ -111,7 +110,7 @@ const btn = 'mt-auto w-full rounded-md px-4 py-2 text-sm font-medium disabled:cu
       <h2 class="text-lg font-semibold">{TIER_LABELS.basic}</h2>
       <p class="mt-1 text-2xl font-bold">Free</p>
       <p class="mt-2 mb-6 text-sm text-slate-600">Keep the listing current: name, contact details, a short description, and one photo.</p>
-      <button class={`${btn} border border-slate-300 bg-white hover:border-sky-400`}>Continue with Basic</button>
+      <button class={`${btn} border border-slate-300 bg-white hover:border-sky-400`}>{listing.tier === 'basic' ? 'Continue with Basic' : `Keep my ${TIER_LABELS[listing.tier]} plan`}</button>
     </form>
 
     <form method="post" class={`${card} border-sky-300 ring-1 ring-sky-200`} data-plan="plus">

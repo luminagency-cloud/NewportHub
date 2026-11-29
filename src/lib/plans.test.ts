@@ -14,6 +14,7 @@ import {
   shuffle,
   splitCategoryPage,
   withGrant,
+  normalizeText,
 } from './plans.ts';
 
 test('confirmed plan prices and the yearly savings they imply', () => {
@@ -127,4 +128,10 @@ test('a free community grant is a floor under the plan', () => {
   assert.equal(withGrant('basic', 'plus'), 'plus');
   assert.equal(withGrant('featured', 'plus'), 'featured');
   assert.equal(withGrant('basic', null), 'basic');
+});
+
+test('a Basic save of an untouched long description keeps all of it', () => {
+  const stored = `First paragraph.\n\n${'More words here. '.repeat(40)}`.trim();
+  const submitted = publicDescription(stored, 'basic')!.replace(/\n/g, '\r\n');
+  assert.equal(descriptionForSave('basic', normalizeText(submitted), stored), stored);
 });

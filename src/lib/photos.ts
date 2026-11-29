@@ -69,6 +69,25 @@ export function nextPhotos(current: PhotoSet, action: PhotoAction): { photos: Ph
   return { photos: { cover, extras } };
 }
 
+/**
+ * A waiting owner edit holds whole photo values. When the admin changes the live photos, carry that
+ * into the edit, so approving it neither restores a deleted file nor drops one the admin added.
+ */
+export function rebaseEditPhotos<T extends { logoR2Key?: string | null; photos?: string[] | null }>(changes: T, before: PhotoSet, after: PhotoSet): T {
+  const was = photoKeySet(before.cover, before.extras);
+  const now = photoKeySet(after.cover, after.extras);
+  const gone = new Set(unusedPhotoKeys(was, now));
+  const out: T = { ...changes };
+  if (out.logoR2Key && gone.has(out.logoR2Key)) delete out.logoR2Key;
+  if ('photos' in out) {
+    const cover = 'logoR2Key' in out ? out.logoR2Key : after.cover;
+    const added = after.extras.filter((key) => !was.has(key));
+    const extras = [...new Set([...added, ...(out.photos ?? []).filter((key) => !gone.has(key))])].filter((key) => key !== cover).slice(0, MAX_EXTRA_PHOTOS);
+    out.photos = extras.length ? extras : null;
+  }
+  return out;
+}
+
 export function allowExtraPhotos(tier: Tier): boolean {
   return isPaid(tier);
 }

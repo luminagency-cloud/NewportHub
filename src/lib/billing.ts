@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { and, eq, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { listings, type Listing } from '../db/schema';
 import { BILLING_INTERVALS, checkoutAction, PAID_TIERS, priceConfigured, tierForSubscription, type BillingInterval, type PaidTier, type TierConfig } from './billing-tier';
@@ -185,7 +185,8 @@ export async function syncSubscription(subscriptionId: string, hint?: { listingI
 /** Downgrade right away on a failed payment; a later successful retry restores the tier via subscription.updated. */
 async function downgradeForFailedPayment(subscriptionId: string) {
   const listingId = await syncSubscription(subscriptionId);
-  if (listingId) await db().update(listings).set({ tier: 'basic', updatedAt: new Date() }).where(eq(listings.id, listingId));
+  // A free community grant is the floor here too.
+  if (listingId) await db().update(listings).set({ tier: sql`coalesce(${listings.compTier}, 'basic')`, updatedAt: new Date() }).where(eq(listings.id, listingId));
 }
 
 export const HANDLED_EVENTS = [

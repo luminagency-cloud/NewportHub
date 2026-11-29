@@ -1,7 +1,7 @@
 import { STATUSES, TIERS, type Hours, type ListingChanges } from '../db/schema';
 import { isDay } from './featured-rules';
 import { hoursFromForm } from './hours-parse';
-import { PAID_DESCRIPTION_LIMIT } from './plans';
+import { normalizeText, PAID_DESCRIPTION_LIMIT } from './plans';
 import { slugify } from './slug';
 
 export interface ListingFormValues {
@@ -22,7 +22,7 @@ export interface ListingFormValues {
 }
 
 const text = (form: FormData, key: string, max: number) => {
-  const v = String(form.get(key) ?? '').trim().replace(/\s+\n/g, '\n');
+  const v = normalizeText(String(form.get(key) ?? ''));
   return v ? v.slice(0, max) : null;
 };
 const id = (form: FormData, key: string) => {

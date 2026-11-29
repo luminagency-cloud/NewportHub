@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { categories, claims, listingChanges, listings, pendingEdits, slugRedirects, towns, type Listing, type SocialLinks } from '../db/schema';
+import { categories, claims, listingChanges, listings, pendingEdits, slugRedirects, towns, type Listing, type ListingChanges, type SocialLinks } from '../db/schema';
 import { adDay } from './ad-form';
 import { hasLiveSubscription } from './billing';
 import { refreshBreakouts } from './categories';
@@ -10,7 +10,7 @@ import { withGrant } from './plans';
 import { fieldChanges, type AdminFields, type ListingFormValues } from './listing-form';
 import { applyPhotoForm, photoFormInput } from './listing-photos';
 import { deleteMedia } from './media';
-import { photoKeySet, unusedPhotoKeys } from './photos';
+import { photoKeySet, rebaseEditPhotos, unusedPhotoKeys } from './photos';
 import { slugify } from './slug';
 
 export const ADMIN_PAGE_SIZE = 50;
@@ -179,6 +179,23 @@ export async function saveAdminListing(
   const changes = fieldChanges(current ?? {}, { ...logged, logoR2Key, photos });
   if (current && !Object.keys(changes).length) return { id: listingId!, changed: 0, logoError: applied.error };
 
+  // Carry photo changes into a waiting owner edit, and collect uploads that no longer have a home.
+  const orphaned: string[] = [];
+  let rebased: { id: number; changes: ListingChanges } | undefined;
+  if (!applied.error && current) {
+    const [edit] = await db().select().from(pendingEdits).where(and(eq(pendingEdits.listingId, current.id), eq(pendingEdits.status, 'pending'))).limit(1);
+    if (edit) {
+      const after = { cover: logoR2Key, extras: photos ?? [] };
+      const nextChanges = rebaseEditPhotos(edit.changes, { cover: current.logoR2Key, extras: current.photos ?? [] }, after);
+      if (JSON.stringify(nextChanges) !== JSON.stringify(edit.changes)) {
+        rebased = { id: edit.id, changes: nextChanges };
+        const kept = new Set([logoR2Key, ...(photos ?? []), nextChanges.logoR2Key, ...(nextChanges.photos ?? [])]);
+        const had = photoKeySet(current.logoR2Key, current.photos);
+        orphaned.push(...[edit.changes.logoR2Key, ...(edit.changes.photos ?? [])].filter((k): k is string => !!k && !kept.has(k) && !had.has(k)));
+      }
+    }
+  }
+
   const now = new Date();
   await db().batch([
     db().update(listings).set({ ...next, logoR2Key, photos, updatedAt: now }).where(eq(listings.id, listingId!)),
@@ -191,8 +208,9 @@ export async function saveAdminListing(
         ]
       : []),
   ]);
+  if (rebased) await db().update(pendingEdits).set({ changes: rebased.changes }).where(eq(pendingEdits.id, rebased.id));
   if (!applied.error && current) {
-    for (const key of unusedPhotoKeys(photoKeySet(current.logoR2Key, current.photos), photoKeySet(logoR2Key, photos))) await deleteMedia(key);
+    for (const key of [...unusedPhotoKeys(photoKeySet(current.logoR2Key, current.photos), photoKeySet(logoR2Key, photos)), ...orphaned]) await deleteMedia(key);
   }
   await refreshBreakouts();
   return { id: listingId!, changed: Object.keys(changes).length, logoError: applied.error };

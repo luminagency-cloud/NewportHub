@@ -71,6 +71,9 @@ export function publicDescription(description: string | null | undefined, tier: 
   return descriptionExcerpt(description, BASIC_DESCRIPTION_LIMIT);
 }
 
+/** One spelling of line breaks: browsers submit CRLF. Blank lines between paragraphs are kept. */
+export const normalizeText = (s: string) => s.replace(/\r\n?/g, '\n').replace(/[^\S\n]+\n/g, '\n').trim();
+
 /**
  * Description to store from an owner save. A Basic save that resubmits the public excerpt
  * keeps the full stored text, so a downgrade does not delete it.
@@ -78,7 +81,10 @@ export function publicDescription(description: string | null | undefined, tier: 
 export function descriptionForSave(tier: Tier, submitted: string | null, stored: string | null): string | null {
   const limit = descriptionLimit(tier);
   if (!submitted) return null;
-  if (tier === 'basic' && stored && (submitted === stored || submitted === publicDescription(stored, 'basic'))) return stored;
+  if (tier === 'basic' && stored) {
+    const sent = normalizeText(submitted);
+    if (sent === normalizeText(stored) || sent === normalizeText(publicDescription(stored, 'basic')!)) return stored;
+  }
   return submitted.length > limit ? submitted.slice(0, limit) : submitted;
 }
 
