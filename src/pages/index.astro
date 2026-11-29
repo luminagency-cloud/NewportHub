@@ -5,76 +5,102 @@ import ListingCard from '../components/ListingCard.astro';
 import BannerAd from '../components/BannerAd.astro';
 import CategoryIcon from '../components/CategoryIcon.astro';
 import StoryCard from '../components/StoryCard.astro';
+import { HERO_PHOTO, TOWN_PHOTOS } from '../data/photos';
 import { allTowns, categoryTree, publishedStories, searchListings } from '../lib/queries';
 
 const [tree, towns, top, latestStories] = await Promise.all([categoryTree(), allTowns(), searchListings({}), publishedStories(4)]);
-const grid = tree.filter((p) => p.total > 0);
-// Subcategories that have their own page get a tile too, most listings first.
-const popular = tree
-  .flatMap((p) => p.subs.filter((s) => s.brokenOut && s.own > 0).map((s) => ({ ...s, parentName: p.name, parentIcon: p.icon })))
-  .sort((a, b) => b.own - a.own || a.name.localeCompare(b.name));
+// Every category with listings gets the same weight, alphabetically: this is a full directory.
+const places = tree.filter((p) => p.total > 0);
 const spotlight = top.rows.filter((l) => l.tier !== 'free').slice(0, 6);
+const credits = [HERO_PHOTO, ...towns.flatMap((t) => TOWN_PHOTOS[t.slug] ?? [])];
+const heading = 'text-3xl font-extrabold sm:text-4xl';
 ---
 <Base title="NewportHub" description="Find local businesses in Newport, Middletown, Portsmouth, Jamestown, and across Newport County, RI.">
-  <BannerAd placement="home_top" class="mb-6" />
-  <section class="mb-10 rounded-xl bg-sky-800 px-6 py-10 text-white">
-    <h1 class="mb-2 text-3xl font-bold">Local businesses in Newport County</h1>
-    <p class="mb-6 text-sky-100">Restaurants, shops, and services in Newport, RI and nearby towns.</p>
-    <div class="text-slate-900"><SearchForm categories={tree} towns={towns} /></div>
+  <section slot="hero" class="bg-ink text-white">
+    <div class="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-6 lg:grid-cols-2">
+      <div>
+        <h1 class="text-4xl font-extrabold leading-[1.05] sm:text-6xl">Find it local around Newport</h1>
+        <p class="my-6 max-w-lg text-lg text-ink-soft">Businesses and services in Newport, Middletown, Portsmouth, Jamestown, Tiverton and Little Compton.</p>
+        <SearchForm categories={tree} towns={towns} hero />
+      </div>
+      <figure>
+        <img src={HERO_PHOTO.src} alt={HERO_PHOTO.alt} width="1400" height="1050" fetchpriority="high" class="aspect-[4/3] w-full rounded-md object-cover" />
+        <figcaption class="mt-2 text-right text-xs text-ink-soft">Photo: <a href={HERO_PHOTO.source} class="underline">{HERO_PHOTO.author}</a>, {HERO_PHOTO.license}</figcaption>
+      </figure>
+    </div>
   </section>
 
+  <BannerAd placement="home_top" class="mb-8" />
+
   {spotlight.length > 0 && (
-    <section class="mb-10">
-      <h2 class="mb-4 text-xl font-semibold">Featured businesses</h2>
+    <section class="mb-14">
+      <h2 class={`mb-5 ${heading}`}>Featured businesses</h2>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{spotlight.map((l) => <ListingCard listing={l} />)}</div>
     </section>
   )}
 
+  <section id="places" class="mb-14 mt-4">
+    <h2 class={`mb-5 ${heading}`}>Find a place</h2>
+    <ul class="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+      {places.map((c) => (
+        <li class="border-b border-sky-200">
+          <a href={`/${c.slug}/`} class="group flex min-h-14 items-center gap-3 py-2 text-lg">
+            <CategoryIcon icon={c.icon} class="h-6 w-6 shrink-0 text-sky-700" />
+            <span class="grow font-semibold group-hover:underline">{c.name}</span>
+            <span class="text-sm text-slate-600">{c.total}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section id="towns" class="mb-14">
+    <h2 class={`mb-5 ${heading}`}>Start with a town</h2>
+    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {towns.map((t) => {
+        const photo = TOWN_PHOTOS[t.slug];
+        return (
+          <li>
+            <a href={`/${t.slug}/`} class="group block">
+              {photo ? (
+                <img src={photo.src} alt={photo.alt} width="720" height="480" loading="lazy" class="aspect-[3/2] w-full rounded-md object-cover" />
+              ) : (
+                <span class="block aspect-[3/2] rounded-md bg-mist" />
+              )}
+              <span class="mt-2 block font-display text-2xl font-semibold group-hover:underline">{t.name}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
   {latestStories.length > 0 && (
-    <section class="mb-10">
-      <div class="mb-4 flex items-baseline justify-between gap-4">
-        <h2 class="text-xl font-semibold">Stories from local owners</h2>
-        <a href="/stories/" class="text-sm font-medium text-sky-700 hover:underline">All stories</a>
+    <section class="mb-14">
+      <div class="mb-5 flex flex-wrap items-baseline justify-between gap-4">
+        <h2 class={heading}>Stories from local owners</h2>
+        <a href="/stories/" class="font-semibold text-sky-700 hover:underline">All stories</a>
       </div>
       <div class="grid gap-4 md:grid-cols-2">{latestStories.map((s) => <StoryCard story={s} />)}</div>
     </section>
   )}
 
-  <section class="mb-10">
-    <h2 class="mb-4 text-xl font-semibold">Browse by category</h2>
-    <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-      {grid.map((c) => (
+  <section class="flex flex-wrap items-center justify-between gap-6 rounded-md bg-ink p-8 text-white">
+    <div class="max-w-xl">
+      <h2 class="mb-2 text-3xl font-extrabold">Own a business here?</h2>
+      <p class="text-ink-soft">Find your business and claim its listing to keep it accurate. Not listed yet? Add it.</p>
+    </div>
+    <a href="/account/new" class="rounded-md bg-marigold px-6 py-3 font-semibold text-ink hover:bg-marigold-dark">Add your business</a>
+  </section>
+
+  <details class="mt-8 text-sm text-slate-600">
+    <summary class="cursor-pointer py-2">Photo credits</summary>
+    <ul class="mt-1 space-y-1">
+      {credits.map((p) => (
         <li>
-          <a href={`/${c.slug}/`} class="group flex h-full items-center gap-3 rounded-lg border border-slate-200 bg-white p-4 hover:border-sky-400 hover:shadow-sm">
-            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-700 group-hover:bg-sky-100">
-              <CategoryIcon icon={c.icon} class="h-6 w-6" />
-            </span>
-            <span class="min-w-0">
-              <span class="block font-medium leading-tight">{c.name}</span>
-              <span class="block text-sm text-slate-500">{c.total} {c.total === 1 ? 'listing' : 'listings'}</span>
-            </span>
-          </a>
+          <a href={p.source} class="underline">{p.alt}</a> by {p.author}, {p.licenseUrl ? <a href={p.licenseUrl} class="underline">{p.license}</a> : p.license}. Resized and cropped.
         </li>
       ))}
     </ul>
-    {popular.length > 0 && (
-      <>
-        <h3 class="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-slate-500">Popular</h3>
-        <ul class="flex flex-wrap gap-2">
-          {popular.map((s) => (
-            <li><a href={`/${s.slug}/`} class="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-1.5 hover:border-sky-400"><CategoryIcon icon={s.icon} parentIcon={s.parentIcon} class="h-4 w-4 text-sky-700" />{s.name} <span class="text-slate-400">{s.own}</span></a></li>
-          ))}
-        </ul>
-      </>
-    )}
-  </section>
-
-  <section>
-    <h2 class="mb-4 text-xl font-semibold">Browse by town</h2>
-    <ul class="flex flex-wrap gap-2">
-      {towns.map((t) => (
-        <li><a href={`/${t.slug}/`} class="inline-block rounded-full border border-slate-300 bg-white px-4 py-1.5 hover:border-sky-400">{t.name}</a></li>
-      ))}
-    </ul>
-  </section>
+  </details>
 </Base>

@@ -9,12 +9,14 @@ interface Props {
   q?: string;
   category?: string;
   town?: string;
+  /** On the dark home hero: marigold button, and the text box takes its own row. */
+  hero?: boolean;
 }
-const { categories, towns, q = '', category = '', town = '' } = Astro.props;
+const { categories, towns, q = '', category = '', town = '', hero = false } = Astro.props;
 const field = 'rounded-md border border-slate-300 bg-white px-3 py-2';
 ---
-<form action="/search" method="get" class="flex flex-col gap-2 sm:flex-row">
-  <input name="q" type="search" value={q} placeholder="What are you looking for?" aria-label="Search" class={`${field} flex-1`} />
+<form action="/search" method="get" class={`flex flex-col gap-2 text-ink sm:flex-row ${hero ? 'sm:flex-wrap' : ''}`}>
+  <input name="q" type="search" value={q} placeholder={hero ? 'Find a business or service' : 'What are you looking for?'} aria-label="Search" class={`${field} flex-1 ${hero ? 'sm:basis-full' : ''}`} />
   <select name="category" aria-label="Category" class={field}>
     <option value="">All categories</option>
     {categories.map((p) => (
@@ -28,5 +30,5 @@ const field = 'rounded-md border border-slate-300 bg-white px-3 py-2';
     <option value="">All towns</option>
     {towns.map((t) => <option value={t.slug} selected={t.slug === town}>{t.name}</option>)}
   </select>
-  <button type="submit" class="rounded-md bg-sky-700 px-5 py-2 font-medium text-white hover:bg-sky-800">Search</button>
+  <button type="submit" class={`rounded-md px-6 py-2 font-semibold ${hero ? 'bg-marigold text-ink hover:bg-marigold-dark' : 'bg-sky-700 text-white hover:bg-sky-800'}`}>Search</button>
 </form>

@@ -36,6 +36,7 @@ src/lib/hours.ts          hours JSON → display rows and schema.org openingHour
 src/lib/slug.ts           slugify() and RESERVED_SLUGS
 src/pages/[slug]/index.astro   /[parent]/, /[subcategory]/ (only if broken out, else 301 to parent), or /[town]/
 src/pages/[slug]/[town].astro  /[category]/[town]/ (same redirect rule)
+src/data/photos.ts         home page photos with credit and licence (files in public/photos); look and colours: src/styles/global.css
 src/data/taxonomy.ts           starting category tree: parents, subcategories, Outscraper aliases, search terms, service towns
 src/lib/category-rules.ts      pure: BREAKOUT_AT/COLLAPSE_BELOW, nextBrokenOut, alias matching, REFRESH_BREAKOUTS_SQL (unit-tested)
 src/lib/categories.ts          refreshBreakouts()
