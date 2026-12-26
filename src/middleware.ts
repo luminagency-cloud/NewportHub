@@ -3,29 +3,25 @@ import { defineMiddleware } from 'astro:middleware';
 import { env } from 'cloudflare:workers';
 import { clerkMiddleware } from '@clerk/astro/server';
 import { isAdmin } from './lib/auth';
-
-const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
-const isClaim = (path: string) => /^\/listing\/[^/]+\/claim\/?$/.test(path);
-/** Pages that cannot work without Clerk. Everything else is public and must keep working. */
-const needsAuth = (path: string) =>
-  ['/admin', '/account', '/login', '/signup'].some((p) => under(path, p)) || isClaim(path);
+import { hasSessionCookie, isAdminPath, isOwnerPath, isTestKeyOnLiveSite, needsAuth } from './lib/auth-routes';
 
 const clerk = clerkMiddleware((auth, context, next) => {
   const path = context.url.pathname;
   const { userId, redirectToSignIn } = auth();
 
-  if (under(path, '/admin')) {
+  if (isAdminPath(path)) {
     // Not found for everyone else, so the admin area is not advertised.
     if (!isAdmin(userId)) return new Response(null, { status: 404 });
-  } else if (under(path, '/account') || isClaim(path)) {
+  } else if (isOwnerPath(path)) {
     if (!userId) return redirectToSignIn({ returnBackUrl: context.url.href });
   }
   return next();
 });
 
-const clerkConfigured = () => {
+const clerkConfigured = (hostname: string) => {
   const e = env as { PUBLIC_CLERK_PUBLISHABLE_KEY?: string; CLERK_SECRET_KEY?: string };
-  return !!e.PUBLIC_CLERK_PUBLISHABLE_KEY && !!e.CLERK_SECRET_KEY;
+  const key = e.PUBLIC_CLERK_PUBLISHABLE_KEY;
+  return !!key && !!e.CLERK_SECRET_KEY && !isTestKeyOnLiveSite(key, hostname);
 };
 
 /**
@@ -47,16 +43,20 @@ function withoutClerk(context: APIContext, next: MiddlewareNext) {
   return next();
 }
 
-let warnedMissingKeys = false;
+let warnedKeys = false;
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  if (!clerkConfigured()) {
-    if (!warnedMissingKeys) {
-      warnedMissingKeys = true; // once per isolate, not per request
-      console.error('Clerk keys missing (PUBLIC_CLERK_PUBLISHABLE_KEY / CLERK_SECRET_KEY): serving public pages without auth');
+  if (!clerkConfigured(context.url.hostname)) {
+    if (!warnedKeys) {
+      warnedKeys = true; // once per isolate, not per request
+      console.error('Clerk keys missing, or test keys on the live site (PUBLIC_CLERK_PUBLISHABLE_KEY / CLERK_SECRET_KEY): serving public pages without auth');
     }
     return withoutClerk(context, next);
   }
+  // A visitor with no session is signed out: public pages do not need to ask Clerk.
+  const publicPage = !needsAuth(context.url.pathname);
+  if (publicPage && !hasSessionCookie(context.request.headers.get('cookie'))) return withoutClerk(context, next);
+
   // Fall back only if Clerk fails before the page runs; an error from the page itself is rethrown.
   let pageStarted = false;
   const trackedNext: MiddlewareNext = (...args) => {
@@ -64,7 +64,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return next(...args);
   };
   try {
-    return (await clerk(context, trackedNext)) as Response;
+    const response = (await clerk(context, trackedNext)) as Response;
+    // Clerk answered before the page ran: a redirect to its own domain to refresh a session. Never send
+    // a public page there, because if Clerk is down the visitor is stranded on its error.
+    if (publicPage && !pageStarted) return withoutClerk(context, next);
+    return response;
   } catch (err) {
     if (pageStarted) throw err;
     console.error('Clerk failed; serving public pages without auth', err);

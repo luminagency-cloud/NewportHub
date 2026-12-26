@@ -30,7 +30,8 @@ src/pages/listing/[slug]/claim.astro  claim an unclaimed listing (signed in)
 src/pages/search.astro         ?q=&category=&town=&page=
 src/pages/account/             owner area: overview, new listing, edit own listing (signed in)
 src/pages/admin/index.astro    moderation queues (ADMIN_USER_IDS only)
-src/middleware.ts              Clerk; /account and /listing/*/claim need sign-in; /admin is 404 for non-admins.
+src/middleware.ts              Clerk; /account and /listing/*/claim need sign-in; /admin is 404 for non-admins. Public pages never wait on Clerk.
+src/lib/auth-routes.ts         Which paths need Clerk (pure functions, tested).
                                Clerk keys missing or Clerk failing → public pages still render signed out; auth pages 503
 src/lib/auth.ts                isAdmin(), sessionUser() (Clerk user + verified emails)
 src/lib/verify.ts              email-domain claim verification
