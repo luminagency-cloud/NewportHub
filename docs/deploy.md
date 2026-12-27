@@ -2,8 +2,14 @@
 
 Production is the Worker `newporthub` with Custom Domain newporthub.com (`routes` in
 `wrangler.toml`; deploy creates the DNS record and certificate). D1 `newporthub`, R2
-`newporthub-media`, and the adapter's `SESSION` KV already exist. Deploy from a machine with
-`npx wrangler login` done:
+`newporthub-media`, and the adapter's `SESSION` KV already exist.
+
+**Every push to `main` deploys by itself.** Cloudflare Workers Builds (Worker `newporthub` → Settings →
+Build) runs `npm run deploy` on the pushed commit, with every step below, migrations included. A failed
+check, test, or migration stops it and the live site stays as it was. Build logs are in the same place
+in the Cloudflare dashboard. The footer shows the live version and commit.
+
+To deploy by hand instead, use a machine with `npx wrangler login` done:
 
 ```sh
 npm run deploy      # scripts/deploy.mjs: git pull, npm ci, then scripts/deploy-steps.ts

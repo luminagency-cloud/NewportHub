@@ -29,9 +29,9 @@ certificate). Data lives in D1 (`newporthub`), media in R2 (`newporthub-media`),
 the adapter's `SESSION` KV namespace.
 
 **Requirements:** Node.js 22 or newer (Astro requires `>=22.22.0`, and the migration test uses
-`node:sqlite`). Run `npx wrangler login` once on the machine you deploy from.
+`node:sqlite`). Run `npx wrangler login` once on any machine you deploy from by hand.
 
-**Deploy:**
+**Deploy:** push to `main`. Cloudflare Workers Builds runs `npm run deploy` on every push. To deploy by hand:
 
 ```sh
 npm run deploy

@@ -85,4 +85,4 @@ npx wrangler d1 execute DB --local --command "SELECT count(*) FROM listings"
 npx wrangler r2 object put newporthub-media/logos/x.png --local --file ./x.png
 ```
 
-Deploy with `npm run deploy` (read `docs/deploy.md` first). Migrations run remotely before the code.
+**A push to `main` deploys to production**, remote migrations first (read `docs/deploy.md`). `npm run deploy` does the same by hand.

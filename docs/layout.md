@@ -71,7 +71,7 @@ src/pages/sitemap.xml.ts       sitemap (only pages with published listings, plus
 src/pages/robots.txt.ts        robots.txt
 public/og-default.png          1200×630 default social card (regenerate with PIL if the brand changes)
 scripts/seed-outscraper.ts     Outscraper import (.xlsx or .csv)
-scripts/deploy.mjs             production deploy (npm run deploy): pull, npm ci, then deploy-steps.ts
+scripts/deploy.mjs             production deploy (npm run deploy, and every push to main): pull, npm ci, then deploy-steps.ts
 scripts/wrangler.ts            runs wrangler through Node (works on Windows)
 scripts/seed-categories.ts     writes src/data/taxonomy.ts to D1 (adds only)
 scripts/outscraper-queries.ts  prints Outscraper queries (search terms × service towns)
