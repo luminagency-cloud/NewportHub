@@ -2,9 +2,9 @@
 
 | Variable | Where | Notes |
 |---|---|---|
-| `PUBLIC_CLERK_PUBLISHABLE_KEY` | `.dev.vars` locally; Worker var/secret in production | public |
-| `CLERK_SECRET_KEY` | `.dev.vars`; `npx wrangler secret put CLERK_SECRET_KEY` | secret |
-| `ADMIN_USER_IDS` | `.dev.vars`; `npx wrangler secret put ADMIN_USER_IDS` | Clerk user ids |
+| `RESEND_API_KEY` | `npx wrangler secret put RESEND_API_KEY`; optional in `.dev.vars` | secret. Sends sign-in codes. Missing in production: `/login` says sign-in is not available (503) and the rest of the site works |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | `wrangler.toml` `[vars]` | the Cloudflare Access application in front of `/admin` |
+| `DEV_ADMIN_EMAIL` | `.dev.vars` only | makes you this admin on localhost; ignored on any other host |
 | `STRIPE_SECRET_KEY` | `.dev.vars`; `npx wrangler secret put STRIPE_SECRET_KEY` | secret; `sk_test_…` locally |
 | `STRIPE_WEBHOOK_SECRET` | `.dev.vars` (from `stripe listen`); secret in production (from the dashboard endpoint) | secret |
 | `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY` | `wrangler.toml` `[vars]`; `.dev.vars` overrides locally | Live Plus $15/month and $149/year price ids |
@@ -12,15 +12,18 @@
 | `STRIPE_COUPON_COMMUNITY` | optional Worker var | coupon id: Featured discount for free community Plus |
 | `STRIPE_API_BASE` | `.dev.vars` only | test-only mock API base; ignored for live keys |
 
-The names are Astro's: `PUBLIC_CLERK_PUBLISHABLE_KEY`, not the `NEXT_PUBLIC_…` name the Clerk
-dashboard shows for Next.js (a key under that name is ignored). See `.dev.vars.example`. `.dev.vars` is gitignored. Run `npm run cf-typegen` after adding variables.
+See `.dev.vars.example`. `.dev.vars` is gitignored. Run `npm run cf-typegen` after adding variables.
 
-**Live keys only in production.** The live site needs a Clerk production instance (`pk_live_…`, `sk_live_…`).
-It ignores `pk_test_…` keys: public pages load signed out, and sign-in pages show "temporarily unavailable".
-The site ran on a test instance until that instance disappeared in December 2026 (LA-418).
+**Owner sign-in** (`src/lib/signin.ts`): the owner enters an email, gets a six-digit code from
+`signin@newporthub.com` through Resend, and enters it at `/login`. The first time creates the account
+(`users`). A code works for 10 minutes, for 5 guesses, only in the browser that asked for it. Limits:
+5 codes an hour and 10 a day per email, 20 an hour per visitor. A session lasts 30 days. The database holds only
+hashes of codes and session cookies. The daily Cron Trigger deletes old codes and ended sessions.
 
-**Testing auth locally:** Clerk sign-up shows a bot check (Cloudflare Turnstile) in headless
-browsers. Do not try to get past it. Create test users with the Clerk Backend API instead
-(`POST https://api.clerk.com/v1/users` with `email_address` and `skip_password_requirement` —
-emails created this way are verified) and sign in with a sign-in token
-(`POST /v1/sign_in_tokens`, then open `/login?__clerk_ticket=<token>`). Use a dev instance only.
+**Admin sign-in** (`src/lib/access.ts`): Cloudflare Access guards `newporthub.com/admin` (Zero Trust →
+Access → Applications → "NewportHub admin"). Who gets in is the "Admin emails" policy there, shared with the
+interviewer's admin. The Worker checks the Access token itself as well, so `/admin` is a 404 if the
+application is removed. Deleting and re-creating the application changes its audience tag: update `ACCESS_AUD`.
+
+**Locally:** leave `RESEND_API_KEY` empty and the code is printed in the dev server's log. Set
+`DEV_ADMIN_EMAIL` to open `/admin`.

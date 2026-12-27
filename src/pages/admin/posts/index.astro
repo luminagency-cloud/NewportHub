@@ -2,12 +2,11 @@
 // Events and deals: review queue, upcoming list by date, home page picks, Facebook text.
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
-import { isAdmin } from '../../../lib/auth';
 import { adminPosts, postVersion, reviewPost, setHomePick } from '../../../lib/posts';
 import { eventPath, facebookText, formatPostDay, HOME_EVENTS, POST_LABELS, timeRange } from '../../../lib/post-rules';
 import { slugify } from '../../../lib/slug';
 
-if (!isAdmin(Astro.locals.auth().userId)) return new Response(null, { status: 404 });
+if (!Astro.locals.admin) return new Response(null, { status: 404 });
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();

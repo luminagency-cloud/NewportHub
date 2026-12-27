@@ -2,13 +2,12 @@
 // Write (/admin/stories/new[?listing=<slug>]) or edit (/admin/stories/<id>) an owner story. Changes go live at once.
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
-import { isAdmin, sessionUser } from '../../../lib/auth';
 import { adminStory, deleteStory, findListing, saveStory } from '../../../lib/stories';
 import { ABOUT_MAX, dateToDay, parseStoryForm, type StoryFormValues } from '../../../lib/story-form';
 import { STORY_STATUSES } from '../../../db/schema';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 
 const isNew = Astro.params.id === 'new';
 const detail = isNew ? undefined : await adminStory(Number(Astro.params.id));
@@ -33,8 +32,7 @@ if (Astro.request.method === 'POST') {
     values = parsed.values;
     errors = parsed.errors;
     if (!errors.length) {
-      const user = (await sessionUser(Astro))!;
-      const r = await saveStory(story?.id ?? null, parsed.values, { id: user.id, email: user.email });
+      const r = await saveStory(story?.id ?? null, parsed.values, admin);
       if ('error' in r) errors = [r.error];
       else {
         const about = r.about === 'replaced' ? ' The business description is now the About blurb.'

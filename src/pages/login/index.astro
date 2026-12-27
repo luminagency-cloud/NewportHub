@@ -1,7 +1,96 @@
 ---
-import { SignIn } from '@clerk/astro/components';
+// Sign in with a code sent by email. First time in creates the account.
 import Base from '../../layouts/Base.astro';
+import { normalizeEmail, safeNext } from '../../lib/auth-routes';
+import { canSendCodes, sendCode } from '../../lib/email';
+import { CODE_MINUTES, finishSignIn, LOGIN_COOKIE, pendingEmail, SESSION_COOKIE, SESSION_DAYS, startSignIn } from '../../lib/signin';
+
+const next = safeNext(Astro.url.searchParams.get('next'));
+if (Astro.locals.user) return Astro.redirect(next, 303);
+
+const here = (params: Record<string, string> = {}) => {
+  const q = new URLSearchParams({ ...(next === '/account' ? {} : { next }), ...params }).toString();
+  return `/login${q ? `?${q}` : ''}`;
+};
+const cookie = { path: '/', httpOnly: true, sameSite: 'lax', secure: Astro.url.protocol === 'https:' } as const;
+
+const available = canSendCodes(Astro.url.hostname);
+if (!available) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('retry-after', '300');
+}
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+let error: string | null = null;
+let typedEmail = '';
+const token = Astro.cookies.get(LOGIN_COOKIE)?.value;
+
+if (available && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.has('code')) {
+    const r = await finishSignIn(token, String(form.get('code')));
+    if ('session' in r) {
+      Astro.cookies.delete(LOGIN_COOKIE, { path: '/' });
+      Astro.cookies.set(SESSION_COOKIE, r.session, { ...cookie, maxAge: SESSION_DAYS * 86_400 });
+      return Astro.redirect(next, 303);
+    }
+    error = r.error === 'wrong' ? 'That code is not right. Check the email and try again.' : 'That code no longer works. Enter your email to get a new one.';
+  } else {
+    typedEmail = String(form.get('email') ?? '').trim().slice(0, 254);
+    const email = normalizeEmail(typedEmail);
+    if (!email) error = 'Enter an email address, like name@example.com.';
+    else {
+      const started = await startSignIn(email, Astro.request.headers.get('cf-connecting-ip') ?? 'local');
+      if (!started) error = 'Too many codes were requested. Please try again later.';
+      else if (!(await sendCode(email, started.code, Astro.url.hostname))) error = 'We could not send the email. Please try again in a few minutes.';
+      else {
+        Astro.cookies.set(LOGIN_COOKIE, started.token, { ...cookie, maxAge: CODE_MINUTES * 60 });
+        return Astro.redirect(here({ step: 'code' }), 303);
+      }
+    }
+  }
+}
+
+// The code step needs a sign-in in progress; without one it falls back to the email step.
+const sentTo = available && Astro.url.searchParams.get('step') === 'code' ? await pendingEmail(token) : null;
+const field = 'mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2';
+const button = 'mt-4 w-full rounded-md bg-sky-700 px-4 py-2 font-medium text-white hover:bg-sky-800';
 ---
-<Base title="Sign in" noindex>
-  <div class="flex justify-center py-8"><SignIn routing="hash" signUpUrl="/signup" fallbackRedirectUrl="/account" /></div>
+<Base title={sentTo ? 'Enter your code' : 'Sign in'} noindex>
+  <div class="mx-auto max-w-md py-8">
+    {!available ? (
+      <>
+        <h1 class="mb-2 text-2xl font-bold">Sign-in is not available right now</h1>
+        <p class="text-slate-600">Please try again later.</p>
+      </>
+    ) : sentTo ? (
+      <>
+        <h1 class="mb-2 text-2xl font-bold">Enter your code</h1>
+        <p class="mb-6 text-slate-600">We sent a six-digit code to <strong class="break-words">{sentTo}</strong>. It works for {CODE_MINUTES} minutes.</p>
+        {error && <p id="login-error" class="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="alert">{error}</p>}
+        <form method="post" action={here({ step: 'code' })}>
+          <label class="block text-sm font-medium">Code
+            <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="9" required autofocus
+              aria-describedby={error ? 'login-error' : undefined} aria-invalid={error ? 'true' : undefined} class={`${field} text-xl tracking-widest`} />
+          </label>
+          <button class={button}>Sign in</button>
+        </form>
+        <p class="mt-6 text-sm text-slate-600">No email? Check your spam folder, or <a href={here()} class="font-medium text-sky-700 underline">send a new code</a>.</p>
+      </>
+    ) : (
+      <>
+        <h1 class="mb-2 text-2xl font-bold">Sign in</h1>
+        <p class="mb-6 text-slate-600">For business owners. Enter your email and we will send you a code. No password needed. If you are new, this creates your account.</p>
+        {error && <p id="login-error" class="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="alert">{error}</p>}
+        <form method="post" action={here()}>
+          <label class="block text-sm font-medium">Email
+            <input name="email" type="email" autocomplete="email" maxlength="254" required value={typedEmail}
+              aria-describedby={error ? 'login-error' : undefined} aria-invalid={error ? 'true' : undefined} class={field} />
+          </label>
+          <button class={button}>Email me a code</button>
+        </form>
+        <p class="mt-6 text-sm text-slate-600">Claiming a business? Use an address at its website’s domain if you have one: the claim is approved right away.</p>
+      </>
+    )}
+  </div>
 </Base>

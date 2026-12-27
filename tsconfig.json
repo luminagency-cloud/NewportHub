@@ -13,8 +13,7 @@
   "compilerOptions": {
     "noUncheckedIndexedAccess": true,
     "types": [
-      "@astrojs/cloudflare/types",
-      "@clerk/astro/env"
+      "@astrojs/cloudflare/types"
     ]
   }
 }

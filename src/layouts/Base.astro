@@ -1,5 +1,4 @@
 ---
-import { Show, UserButton } from '@clerk/astro/components';
 import '../styles/global.css';
 
 interface Props {
@@ -68,13 +67,14 @@ const largeCard = !ogImage; // the site card is 1200×630; listing logos are sma
           />
         </form>
         <div class="ml-auto flex shrink-0 items-center gap-4 text-sm md:ml-0">
-          <Show when="signed-in">
-            <a href="/account" class="py-2 font-semibold text-marigold hover:underline">My businesses</a>
-            <UserButton />
-          </Show>
-          <Show when="signed-out">
+          {Astro.locals.user ? (
+            <>
+              <a href="/account" class="py-2 font-semibold text-marigold hover:underline">My businesses</a>
+              <form method="post" action="/account/logout"><button class="cursor-pointer py-2 hover:underline">Sign out</button></form>
+            </>
+          ) : (
             <a href="/login" class="py-2 font-semibold text-marigold hover:underline">Business owners: sign in</a>
-          </Show>
+          )}
         </div>
       </div>
     </header>

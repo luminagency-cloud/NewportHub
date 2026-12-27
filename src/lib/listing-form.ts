@@ -134,7 +134,7 @@ export interface AdminFields {
   tier: (typeof TIERS)[number];
   /** Slugified; empty means "make one from the name". */
   slug: string;
-  /** Raw owner field: a Clerk user id (user_…), an email address, or empty for no owner. */
+  /** Raw owner field: an email address, a user id (user_…), or empty for no owner. */
   owner: string;
   /** Free Featured last day (YYYY-MM-DD) or empty. Only used on a featured listing with no live subscription. */
   featuredUntil: string;
@@ -154,7 +154,7 @@ export function parseAdminFields(form: FormData): { values: AdminFields; errors:
   if (rawSlug && !slug) errors.push('The URL name needs letters or numbers.');
   const owner = String(form.get('owner') ?? '').trim();
   if (owner && !/^user_[A-Za-z0-9]+$/.test(owner) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner))
-    errors.push('Owner must be an email address or a Clerk user id (user_…), or empty.');
+    errors.push('Owner must be an email address or empty.');
   const featuredUntil = String(form.get('featuredUntil') ?? '').trim();
   if (featuredUntil && !isDay(featuredUntil)) errors.push('The free Featured end date must be a date.');
   return { values: { status, tier, slug, owner, featuredUntil, compPlus: form.get('compPlus') === 'yes' }, errors };

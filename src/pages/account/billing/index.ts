@@ -6,8 +6,7 @@ import { db } from '../../../lib/db';
 
 /** POST → Stripe customer portal for the signed-in owner's billing customer. */
 export const POST: APIRoute = async (ctx) => {
-  const { userId } = ctx.locals.auth();
-  if (!userId) return ctx.redirect('/login', 303);
+  const { id: userId } = ctx.locals.user!;
   if (!billingEnabled()) return ctx.redirect('/account?done=billing-unavailable', 303);
   const row = (
     await db()

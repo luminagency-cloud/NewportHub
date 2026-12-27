@@ -6,12 +6,11 @@ import AdminNav from '../../../components/AdminNav.astro';
 import CategorySelect from '../../../components/CategorySelect.astro';
 import CategoryIcon from '../../../components/CategoryIcon.astro';
 import { CATEGORY_ICONS, type CategoryIconKey } from '../../../lib/category-icons';
-import { isAdmin } from '../../../lib/auth';
 import { categoryDetail, deleteAlias, deleteCategory, mergeCategory, saveAlias, saveCategory } from '../../../lib/admin-taxonomy';
 import { categoryTree } from '../../../lib/queries';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 
 const isNew = Astro.params.id === 'new';
 const id = isNew ? null : Number(Astro.params.id);

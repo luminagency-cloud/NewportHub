@@ -33,6 +33,9 @@ crons = ["0 10 * * *"]
 # Plain text Worker vars. A deploy publishes them. .dev.vars overrides them locally
 # (use test-mode price ids there, or leave them empty to hide that option).
 [vars]
+# Admin sign-in: the Cloudflare Access application "NewportHub admin" (Zero Trust → Access).
+ACCESS_TEAM_DOMAIN = "nameless-art-997e.cloudflareaccess.com"
+ACCESS_AUD = "8d4b363b2181540dd13a138422bd9fe4fc743e9b6df36d70b7d65c0b6798571d"
 STRIPE_PRICE_PLUS_MONTHLY = "price_1UVVNNCQlLtUg0TwaKOCHQEn"
 STRIPE_PRICE_PLUS_YEARLY = "price_1UVVNPCQlLtUg0TwFckRXTmm"
 STRIPE_PRICE_FEATURED_MONTHLY = "price_1UVVNRCQlLtUg0TwSJOHSmY4"

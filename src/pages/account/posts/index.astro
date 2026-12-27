@@ -5,8 +5,8 @@ import { ownerPosts, postableListings } from '../../../lib/posts';
 import { formatPostDay, POST_LABELS } from '../../../lib/post-rules';
 import { adDay } from '../../../lib/ad-form';
 
-const { userId } = Astro.locals.auth();
-const [mine, rows] = await Promise.all([postableListings(userId!), ownerPosts(userId!)]);
+const { id: userId } = Astro.locals.user!;
+const [mine, rows] = await Promise.all([postableListings(userId), ownerPosts(userId)]);
 const today = adDay();
 const done = Astro.url.searchParams.get('done');
 const notice = done === 'saved' ? 'Sent for review. It goes on the site once we approve it.' : done === 'deleted' ? 'Deleted.' : null;

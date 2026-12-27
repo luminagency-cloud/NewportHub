@@ -1,12 +1,11 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import { sessionUser } from '../../../lib/auth';
 import { createClaim, getListingBySlug, hasPendingClaim } from '../../../lib/owner';
 import { matchingEmail, websiteHost } from '../../../lib/verify';
 
 const listing = await getListingBySlug(Astro.params.slug!);
 if (!listing || listing.status !== 'published') return new Response(null, { status: 404 });
-const user = (await sessionUser(Astro))!;
+const user = Astro.locals.user!;
 
 let error: string | null = null;
 if (Astro.request.method === 'POST') {
@@ -21,7 +20,7 @@ if (Astro.request.method === 'POST') {
 }
 
 const host = websiteHost(listing.website);
-const instant = matchingEmail(user.verifiedEmails, listing.website);
+const instant = matchingEmail([user.email], listing.website);
 const alreadyPending = await hasPendingClaim(listing.id, user.id);
 const ownedByMe = listing.ownerUserId === user.id;
 ---

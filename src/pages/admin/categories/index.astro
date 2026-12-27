@@ -5,15 +5,14 @@ import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
 import CategorySelect from '../../../components/CategorySelect.astro';
 import CategoryIcon from '../../../components/CategoryIcon.astro';
-import { isAdmin } from '../../../lib/auth';
 import { saveAlias } from '../../../lib/admin-taxonomy';
 import { BREAKOUT_AT, COLLAPSE_BELOW } from '../../../lib/category-rules';
 import { db } from '../../../lib/db';
 import { categoryTree } from '../../../lib/queries';
 import { importUnmapped } from '../../../db/schema';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 
 let error = '';
 if (Astro.request.method === 'POST') {

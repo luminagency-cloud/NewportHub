@@ -372,6 +372,40 @@ export const postSubmissions = sqliteTable(
   (t) => [index('post_submissions_user_idx').on(t.userId, t.createdAt)],
 );
 
+/** Business owners. An account is made the first time someone enters a code sent to the address (src/lib/signin.ts). */
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(), // user_…
+  email: text('email').notNull().unique(), // lower-case, verified by the code
+  createdAt: timestamps.createdAt,
+  lastSignInAt: integer('last_sign_in_at', { mode: 'timestamp' }),
+});
+
+/** Sign-in codes sent in the last day. `id` and `code_hash` are hashes, so neither can be used from a copy of this table. */
+export const loginCodes = sqliteTable(
+  'login_codes',
+  {
+    id: text('id').primaryKey(),
+    email: text('email').notNull(),
+    ipHash: text('ip_hash').notNull(),
+    codeHash: text('code_hash').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [index('login_codes_email_idx').on(t.email, t.createdAt), index('login_codes_ip_idx').on(t.ipHash, t.createdAt)],
+);
+
+/** Signed-in browsers. `id` is the hash of the cookie. */
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamps.createdAt,
+    expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId), index('sessions_expires_idx').on(t.expiresAt)],
+);
+
 export type Category = typeof categories.$inferSelect;
 export type Town = typeof towns.$inferSelect;
 export type Listing = typeof listings.$inferSelect;

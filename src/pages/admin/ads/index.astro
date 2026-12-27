@@ -1,15 +1,14 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
-import { isAdmin } from '../../../lib/auth';
 import { adsWithStats, deleteAd, getAd, isLive } from '../../../lib/ads';
 import { adDay, PLACEMENT_LABELS } from '../../../lib/ad-form';
 import { db } from '../../../lib/db';
 import { bannerAds } from '../../../db/schema';
 import { eq } from 'drizzle-orm';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();

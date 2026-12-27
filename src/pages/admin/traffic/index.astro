@@ -1,13 +1,12 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
-import { isAdmin } from '../../../lib/auth';
 import { trafficSummary } from '../../../lib/traffic';
 import { dayRange } from '../../../lib/traffic-rules';
 import { adDay } from '../../../lib/ad-form';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 
 const range = dayRange(Astro.url.searchParams.get('from'), Astro.url.searchParams.get('to'), adDay());
 const { totals, top } = await trafficSummary(range.from, range.to);

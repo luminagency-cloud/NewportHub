@@ -1,68 +1,27 @@
-import type { AstroGlobal, APIContext } from 'astro';
-import { env } from 'cloudflare:workers';
-import { clerkClient } from '@clerk/astro/server';
-
-type Ctx = Pick<AstroGlobal | APIContext, 'locals'>;
-
-/** Clerk user ids allowed into /admin, from the comma-separated ADMIN_USER_IDS env var. */
-export function isAdmin(userId: string | null | undefined): boolean {
-  if (!userId) return false;
-  const ids = String(env.ADMIN_USER_IDS ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return ids.includes(userId);
-}
-
-export interface SessionUser {
-  id: string;
-  /** Primary email, or the first verified one. */
-  email: string;
-  verifiedEmails: string[];
-}
-
-/** The signed-in user with their verified email addresses, or null. */
-export async function sessionUser(ctx: Ctx): Promise<SessionUser | null> {
-  const { userId } = ctx.locals.auth();
-  if (!userId) return null;
-  const user = await ctx.locals.currentUser();
-  if (!user) return null;
-  const verifiedEmails = user.emailAddresses
-    .filter((e) => e.verification?.status === 'verified')
-    .map((e) => e.emailAddress.toLowerCase());
-  const primary = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress;
-  return { id: userId, email: (primary ?? verifiedEmails[0] ?? '').toLowerCase(), verifiedEmails };
-}
+// Looking up accounts. Signing in is in signin.ts (owners) and access.ts (admins).
+import { eq, inArray } from 'drizzle-orm';
+import { users } from '../db/schema';
+import { normalizeEmail } from './auth-routes';
+import { db } from './db';
 
 /**
- * The Clerk user for an admin-entered owner: a user id (user_…) or an email address. Null when the
- * field is empty; an error when no such user exists (the owner must have signed up first).
+ * The account for an admin-entered owner: a user id (user_…) or an email address. Null when the
+ * field is empty; an error when there is no such account (the owner must have signed in once).
  */
-export async function resolveOwner(
-  ctx: Parameters<typeof clerkClient>[0],
-  raw: string,
-): Promise<{ id: string | null; email: string | null } | { error: string }> {
-  if (!raw) return { id: null, email: null };
-  try {
-    const users = clerkClient(ctx).users;
-    if (raw.startsWith('user_')) {
-      const u = await users.getUser(raw);
-      return { id: u.id, email: u.primaryEmailAddress?.emailAddress ?? null };
-    }
-    const { data } = await users.getUserList({ emailAddress: [raw.toLowerCase()], limit: 2 });
-    if (!data[0]) return { error: `No NewportHub account uses ${raw}. The owner needs to sign up first.` };
-    return { id: data[0].id, email: data[0].primaryEmailAddress?.emailAddress ?? raw };
-  } catch {
-    return { error: `Could not look up the owner “${raw}” in Clerk.` };
-  }
+export async function resolveOwner(raw: string): Promise<{ id: string | null } | { error: string }> {
+  if (!raw) return { id: null };
+  const where = raw.startsWith('user_') ? eq(users.id, raw) : eq(users.email, normalizeEmail(raw) ?? '');
+  const [user] = await db().select({ id: users.id }).from(users).where(where).limit(1);
+  return user ?? { error: `No NewportHub account uses ${raw}. The owner needs to sign in once first.` };
 }
 
-/** Primary email for a Clerk user id, or null if it cannot be looked up. */
-export async function userEmail(ctx: Parameters<typeof clerkClient>[0], userId: string | null): Promise<string | null> {
-  if (!userId) return null;
-  try {
-    return (await clerkClient(ctx).users.getUser(userId)).primaryEmailAddress?.emailAddress ?? null;
-  } catch {
-    return null;
+/** user id → email, for the ids that have an account. */
+export async function userEmails(ids: (string | null | undefined)[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids.filter((v): v is string => !!v))];
+  const found = new Map<string, string>();
+  // D1 takes at most 100 values per query.
+  for (let i = 0; i < wanted.length; i += 90) {
+    for (const u of await db().select({ id: users.id, email: users.email }).from(users).where(inArray(users.id, wanted.slice(i, i + 90)))) found.set(u.id, u.email);
   }
+  return found;
 }

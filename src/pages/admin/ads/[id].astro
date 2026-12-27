@@ -2,12 +2,11 @@
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
 import AdForm from '../../../components/AdForm.astro';
-import { isAdmin } from '../../../lib/auth';
 import { parseAdForm, type AdFormValues } from '../../../lib/ad-form';
 import { getAd, saveAd } from '../../../lib/ads';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 const ad = await getAd(Number(Astro.params.id));
 if (!ad) return new Response(null, { status: 404 });
 

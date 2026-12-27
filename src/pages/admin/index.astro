@@ -1,8 +1,7 @@
 ---
 import { socialEntries } from '../../lib/social';
 import type { SocialLinks } from '../../db/schema';
-// Middleware returns 404 here for anyone not in ADMIN_USER_IDS; the page checks again so it never relies on that alone.
-import { clerkClient } from '@clerk/astro/server';
+// Middleware returns 404 here for anyone who is not an admin; the page checks again so it never relies on that alone.
 import Base from '../../layouts/Base.astro';
 import AdminNav from '../../components/AdminNav.astro';
 import { WEEKDAYS, type Hours, type ListingChanges } from '../../db/schema';
@@ -12,12 +11,12 @@ import {
 import { formatDay } from '../../lib/hours-parse';
 import { categoryTree } from '../../lib/queries';
 import CategorySelect from '../../components/CategorySelect.astro';
-import { isAdmin } from '../../lib/auth';
+import { userEmails } from '../../lib/auth';
 import { pendingPostCount } from '../../lib/posts';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
-const adminId = userId;
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
+const adminId = admin.id;
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -45,15 +44,7 @@ const parentName = new Map(categories.filter((c) => c.parentId === null).map((c)
 const catName = new Map(categories.map((c) => [c.id, c.parentId ? `${c.name} (${parentName.get(c.parentId) ?? '?'})` : c.name]));
 const townName = new Map(towns.map((t) => [t.id, `${t.name}, ${t.state}`]));
 
-// Submitter emails for new listings come from Clerk; the queue still works if the lookup fails.
-const submitterEmail = new Map<string, string>();
-const submitterIds = [...new Set(newListings.map((r) => r.listing.ownerUserId).filter((v): v is string => !!v))];
-if (submitterIds.length) {
-  try {
-    const { data } = await clerkClient(Astro).users.getUserList({ userId: submitterIds, limit: 100 });
-    for (const u of data) submitterEmail.set(u.id, u.primaryEmailAddress?.emailAddress ?? u.id);
-  } catch {}
-}
+const submitterEmail = await userEmails(newListings.map((r) => r.listing.ownerUserId));
 
 const hoursText = (h: Hours | null | undefined) =>
   h ? WEEKDAYS.filter((d) => d in h).map((d) => `${d.slice(0, 3)} ${formatDay(h[d])}`).join(' · ') : '';

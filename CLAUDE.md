@@ -27,8 +27,9 @@ Put new detail in those files, not here: keep this file under about 100 lines.
   - `MEDIA` — R2 bucket for logos and banner images, served by `src/pages/media/[...key].ts`.
   - `SESSION` — KV, added automatically by the adapter (Astro sessions). Unused so far; the
     adapter provisions it on first deploy.
-- **Clerk** (`@clerk/astro` v4) for auth. `src/middleware.ts` guards routes; Clerk's own UI at
-  `/login` and `/signup` (hash routing, so no catch-all routes).
+- **Sign-in** is our own: owners get a code by email (`src/lib/signin.ts`, sent through Resend); admins
+  come through Cloudflare Access (`src/lib/access.ts`). `src/middleware.ts` sets `Astro.locals.user` and
+  `Astro.locals.admin` and guards the routes. See `docs/environment.md`.
 - **Tailwind CSS 4** via `@tailwindcss/vite` (`src/styles/global.css`).
 - **TypeScript 6, strict** (`astro/tsconfigs/strict` + `noUncheckedIndexedAccess`). Not TS 7:
   `astro check` refuses TS 7.0, and Astro's TS 7 path (`@astrojs/ts-content-mapper`) needs TS 7.1+.

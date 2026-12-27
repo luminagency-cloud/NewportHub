@@ -70,7 +70,7 @@ async function customerFor(ownerUserId: string, email: string): Promise<string> 
       .limit(1)
   )[0];
   if (row?.id) return row.id;
-  const customer = await stripe().customers.create({ email, metadata: { clerk_user_id: ownerUserId } });
+  const customer = await stripe().customers.create({ email, metadata: { user_id: ownerUserId } });
   return customer.id;
 }
 
@@ -94,7 +94,7 @@ export async function createCheckout(
     if (action === 'reuse') return last!.url!;
     if (action === 'expire-then-new') await stripe().checkout.sessions.expire(last!.id).catch((err) => console.warn('Could not expire checkout session', err));
   }
-  const metadata = { listing_id: String(listing.id), tier, interval, clerk_user_id: user.id };
+  const metadata = { listing_id: String(listing.id), tier, interval, user_id: user.id };
   const session = await stripe().checkout.sessions.create({
     mode: 'subscription',
     customer,

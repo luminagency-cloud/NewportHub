@@ -2,7 +2,6 @@
 import Base from '../../layouts/Base.astro';
 import { getPublishedStory } from '../../lib/queries';
 import { paragraphs } from '../../lib/story-form';
-import { isAdmin } from '../../lib/auth';
 
 const row = await getPublishedStory(Astro.params.slug!);
 if (!row) return new Response(null, { status: 404 });
@@ -29,7 +28,7 @@ const jsonLdText = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
 const paras = paragraphs(s.body);
 // The pull quote sits after the second paragraph (or after the only one).
 const quoteAfter = Math.min(1, paras.length - 1);
-const { userId } = Astro.locals.auth();
+const { admin } = Astro.locals;
 ---
 <Base title={s.title} description={s.summary} canonicalPath={`/stories/${s.slug}`} ogImage={logo}>
   <script slot="head" type="application/ld+json" set:html={jsonLdText} />
@@ -67,5 +66,5 @@ const { userId } = Astro.locals.auth();
       <p class="mt-4"><a href={`/listing/${l.slug}`} class="inline-block rounded-md bg-sky-800 px-4 py-2 font-medium text-white hover:bg-sky-900">Visit {l.name} on NewportHub</a></p>
     </footer>
   </article>
-  {isAdmin(userId) && <p class="mx-auto mt-4 max-w-2xl text-sm"><a href={`/admin/stories/${s.id}`} class="font-medium text-sky-700 hover:underline">Edit in admin</a></p>}
+  {admin && <p class="mx-auto mt-4 max-w-2xl text-sm"><a href={`/admin/stories/${s.id}`} class="font-medium text-sky-700 hover:underline">Edit in admin</a></p>}
 </Base>

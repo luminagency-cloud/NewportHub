@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { categories, claims, listings, pendingEdits, towns, type Listing, type ListingChanges } from '../db/schema';
-import type { SessionUser } from './auth';
+import type { SessionUser } from './signin';
 import { db } from './db';
 import { categoryTree } from './queries';
 import { diffChanges, type ListingFormValues } from './listing-form';
@@ -107,7 +107,7 @@ export async function createClaim(
   if (await hasPendingClaim(listing.id, user.id)) return { error: 'You already have a pending claim on this listing.' };
   if (await overDailyLimit(user.id, 'claims')) return { error: `You've made ${DAILY_LIMITS.claims} claims in the last 24 hours. Please try again tomorrow, or contact us if you manage more businesses.` };
 
-  const matched = matchingEmail(user.verifiedEmails, listing.website);
+  const matched = matchingEmail([user.email], listing.website);
   if (matched) {
     // Conditional update: only one claimant can win, even if two claims arrive together.
     const won = await db()

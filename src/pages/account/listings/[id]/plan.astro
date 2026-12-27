@@ -3,7 +3,6 @@
 // A listing that already has a live subscription is sent to the customer portal instead.
 import { eq } from 'drizzle-orm';
 import Base from '../../../../layouts/Base.astro';
-import { sessionUser } from '../../../../lib/auth';
 import { billingEnabled, createCheckout, createPortal, hasLiveSubscription, tierConfig } from '../../../../lib/billing';
 import { isBillingInterval, priceConfigured, type BillingInterval, type PaidTier } from '../../../../lib/billing-tier';
 import { db } from '../../../../lib/db';
@@ -11,7 +10,7 @@ import { getListing } from '../../../../lib/owner';
 import { PLAN_PRICES, TIER_LABELS, yearlySavings } from '../../../../lib/plans';
 import { listings } from '../../../../db/schema';
 
-const user = (await sessionUser(Astro))!;
+const user = Astro.locals.user!;
 const listing = await getListing(Number(Astro.params.id));
 if (!listing || listing.ownerUserId !== user.id) return new Response(null, { status: 404 });
 

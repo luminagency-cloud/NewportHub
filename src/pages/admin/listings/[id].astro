@@ -3,7 +3,7 @@
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
 import ListingForm from '../../../components/ListingForm.astro';
-import { isAdmin, resolveOwner, sessionUser, userEmail } from '../../../lib/auth';
+import { resolveOwner, userEmails } from '../../../lib/auth';
 import { adminListingDetail, deleteAdminListing, saveAdminListing } from '../../../lib/admin-listings';
 import { parseAdminFields, parseListingForm, type AdminFields, type ListingFormValues } from '../../../lib/listing-form';
 import { allTowns, categoryTree } from '../../../lib/queries';
@@ -15,8 +15,8 @@ import { adDay } from '../../../lib/ad-form';
 import { storiesForListing } from '../../../lib/stories';
 import { FREE_FEATURED_MONTHS } from '../../../lib/featured-rules';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const actor = Astro.locals.admin;
+if (!actor) return new Response(null, { status: 404 });
 
 const isNew = Astro.params.id === 'new';
 const detail = isNew ? undefined : await adminListingDetail(Number(Astro.params.id));
@@ -32,7 +32,7 @@ let admin: AdminFields = {
   status: listing?.status ?? 'published',
   tier: listing?.tier ?? 'basic',
   slug: listing?.slug ?? '',
-  owner: (await userEmail(Astro, listing?.ownerUserId ?? null)) ?? listing?.ownerUserId ?? '',
+  owner: (listing?.ownerUserId && (await userEmails([listing.ownerUserId])).get(listing.ownerUserId)) || listing?.ownerUserId || '',
   featuredUntil: listing?.featuredUntil ?? '',
   compPlus: !!listing?.compTier,
 };
@@ -40,8 +40,6 @@ let errors: string[] = [];
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
-  const user = (await sessionUser(Astro))!;
-  const actor = { id: user.id, email: user.email };
   if (form.get('action') === 'delete' && listing) {
     if (form.get('confirm') !== 'yes') errors = ['Tick the box to confirm deleting this business.'];
     else {
@@ -56,7 +54,7 @@ if (Astro.request.method === 'POST') {
     admin = extra.values;
     errors = [...parsed.errors, ...extra.errors];
     if (!errors.length) {
-      const owner = await resolveOwner(Astro, extra.values.owner);
+      const owner = await resolveOwner(extra.values.owner);
       if ('error' in owner) errors = [owner.error];
       else {
         const r = await saveAdminListing(listing?.id ?? null, parsed.values, { ...extra.values, ownerUserId: owner.id }, form, actor);
@@ -122,9 +120,9 @@ const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' 
         <input name="slug" value={admin.slug} maxlength="120" class={field} />
         {listing && <span class="mt-1 block text-xs font-normal text-slate-500">Changing it keeps the old address working (301).</span>}
       </label>
-      <label class={label}>Owner <span class="font-normal text-slate-500">(email or Clerk user id; empty = unclaimed)</span>
+      <label class={label}>Owner <span class="font-normal text-slate-500">(email; empty = unclaimed)</span>
         <input name="owner" value={admin.owner} maxlength="200" class={field} />
-        <span class="mt-1 block text-xs font-normal text-slate-500">The owner must have a NewportHub account.</span>
+        <span class="mt-1 block text-xs font-normal text-slate-500">The owner must have signed in to NewportHub once.</span>
       </label>
     </fieldset>
     <p slot="note" class="text-xs text-slate-500">The Google link is added automatically from the imported Google place id.</p>

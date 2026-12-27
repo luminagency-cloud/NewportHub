@@ -1,14 +1,13 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
-import { isAdmin } from '../../../lib/auth';
 import { ADMIN_PAGE_SIZE, searchAdminListings } from '../../../lib/admin-listings';
 import { allTowns, categoryTree } from '../../../lib/queries';
 import { STATUSES, TIERS } from '../../../db/schema';
 import { TIER_LABELS } from '../../../lib/plans';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 
 const p = Astro.url.searchParams;
 const filters = {

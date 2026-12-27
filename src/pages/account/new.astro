@@ -1,7 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
 import ListingForm from '../../components/ListingForm.astro';
-import { sessionUser } from '../../lib/auth';
 import { parseListingForm, type ListingFormValues } from '../../lib/listing-form';
 import { DAILY_LIMITS, formOptions, overDailyLimit, submitListing } from '../../lib/owner';
 
@@ -10,7 +9,7 @@ let values: Partial<ListingFormValues> = {};
 let errors: string[] = [];
 
 if (Astro.request.method === 'POST') {
-  const user = (await sessionUser(Astro))!;
+  const user = Astro.locals.user!;
   const form = await Astro.request.formData();
   const parsed = parseListingForm(form, { ...opts, allowSuggestions: true });
   values = parsed.values;

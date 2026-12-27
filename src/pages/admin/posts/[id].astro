@@ -5,13 +5,12 @@ import AdminNav from '../../../components/AdminNav.astro';
 import PostForm from '../../../components/PostForm.astro';
 import { POST_KINDS, REVIEW_STATUSES, type Post, type PostKind } from '../../../db/schema';
 import { adDay } from '../../../lib/ad-form';
-import { isAdmin } from '../../../lib/auth';
 import { deletePost, getPost, savePost } from '../../../lib/posts';
 import { parsePostForm, POST_LABELS, type PostFormValues } from '../../../lib/post-rules';
 import { allTowns } from '../../../lib/queries';
 import { findListing } from '../../../lib/stories';
 
-if (!isAdmin(Astro.locals.auth().userId)) return new Response(null, { status: 404 });
+if (!Astro.locals.admin) return new Response(null, { status: 404 });
 
 const isNew = Astro.params.id === 'new';
 const row = isNew ? undefined : await getPost(Number(Astro.params.id));

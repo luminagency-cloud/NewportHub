@@ -2,12 +2,11 @@
 // Towns with listing counts. Click one to rename, merge, or delete it.
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
-import { isAdmin } from '../../../lib/auth';
 import { townsWithCounts } from '../../../lib/admin-taxonomy';
 import { SERVICE_TOWNS } from '../../../data/taxonomy';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 
 const rows = await townsWithCounts();
 const msg = Astro.url.searchParams.get('msg');

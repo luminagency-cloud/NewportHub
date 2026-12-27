@@ -1,12 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { accountOverview } from '../../lib/owner';
-import { isAdmin } from '../../lib/auth';
 import { TIER_LABELS } from '../../lib/plans';
 import { hasLiveSubscription } from '../../lib/billing';
 
-const { userId } = Astro.locals.auth();
-const { owned, claims, latestEdit } = await accountOverview(userId!);
+const { id: userId } = Astro.locals.user!;
+const { owned, claims, latestEdit } = await accountOverview(userId);
 
 // Status messages after a redirect. Fixed codes only, so the URL cannot inject text.
 const NOTICES: Record<string, string> = {
@@ -46,7 +45,7 @@ const badge: Record<string, string> = { pending: 'bg-amber-100 text-amber-900', 
   <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <h1 class="text-2xl font-bold">My businesses</h1>
     <div class="flex gap-3">
-      {isAdmin(userId) && <a href="/admin" class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:border-sky-400">Admin</a>}
+      {Astro.locals.admin && <a href="/admin" class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:border-sky-400">Admin</a>}
       {hasCustomer && (
         <form method="post" action="/account/billing">
           <button class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:border-sky-400">Manage billing</button>

@@ -11,7 +11,6 @@ import { categoryLink } from '../../../lib/category-rules';
 import { displayHours, toOpeningHoursSpec } from '../../../lib/hours';
 import { TIER_LABELS, publicDescription, showsExtraPhotos, showsHours, showsLinks } from '../../../lib/plans';
 import { redirectedSlug } from '../../../lib/admin-listings';
-import { isAdmin } from '../../../lib/auth';
 import { recordListingEvent } from '../../../lib/traffic';
 
 const row = await getPublishedListing(Astro.params.slug!);
@@ -70,7 +69,7 @@ const social = showLinks ? socialEntries(l.social) : [];
 const profiles = [...(google ? [{ label: 'Google', url: google }] : []), ...social];
 // Count the view after the response is sent, so tracking never slows the page.
 Astro.locals.cfContext?.waitUntil(recordListingEvent(l.id, 'view', Astro.request.headers.get('user-agent')).catch((err) => console.error('View count failed', err)));
-const { userId } = Astro.locals.auth();
+const { user, admin } = Astro.locals;
 ---
 <Base title={`${l.name} – ${category.name} in ${town.name}, ${town.state}`} description={description ?? `${l.name}, ${category.name.toLowerCase()} in ${town.name}, ${town.state}.`} canonicalPath={`/listing/${l.slug}`} ogImage={logo}>
   <script slot="head" type="application/ld+json" set:html={jsonLdText} />
@@ -157,12 +156,12 @@ const { userId } = Astro.locals.auth();
     </section>
   )}
 
-  {l.ownerUserId && l.ownerUserId === userId ? (
+  {l.ownerUserId && l.ownerUserId === user?.id ? (
     <p class="mt-6 text-sm">You manage this listing. <a href={`/account/listings/${l.id}`} class="font-medium text-sky-700 hover:underline">Edit it</a></p>
   ) : !l.ownerUserId && (
     <p class="mt-6 text-sm text-slate-600">Is this your business? <a href={`/listing/${l.slug}/claim`} class="font-medium text-sky-700 hover:underline">Claim this listing</a> to keep its details up to date.</p>
   )}
-  {isAdmin(userId) && <p class="mt-2 text-sm"><a href={`/admin/listings/${l.id}`} class="font-medium text-sky-700 hover:underline">Edit in admin</a></p>}
+  {admin && <p class="mt-2 text-sm"><a href={`/admin/listings/${l.id}`} class="font-medium text-sky-700 hover:underline">Edit in admin</a></p>}
 </Base>
 
 <script>

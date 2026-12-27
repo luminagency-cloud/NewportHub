@@ -33,8 +33,8 @@ files they hold open. Secrets are not part of it (`npx wrangler secret list` sho
   newporthub` → id into `wrangler.toml`; `npx wrangler r2 bucket create newporthub-media`.
 
 `npm run preview` passes `--local-upstream 127.0.0.1:8787`: without it, wrangler dev rewrites the
-request host to the custom domain in `routes`, and Clerk redirects signed-in requests to the real
-newporthub.com.
+request host to the custom domain in `routes`, and the site treats local requests as live ones
+(no local sign-in codes, no `DEV_ADMIN_EMAIL`).
 
 ## Deploying and rolling back across migration 0017 (plan rename)
 

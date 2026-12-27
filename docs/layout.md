@@ -29,11 +29,14 @@ src/pages/listing/[slug]/index.astro  detail page + LocalBusiness JSON-LD + clai
 src/pages/listing/[slug]/claim.astro  claim an unclaimed listing (signed in)
 src/pages/search.astro         ?q=&category=&town=&page=
 src/pages/account/             owner area: overview, new listing, edit own listing (signed in)
-src/pages/admin/index.astro    moderation queues (ADMIN_USER_IDS only)
-src/middleware.ts              Clerk; /account and /listing/*/claim need sign-in; /admin is 404 for non-admins. Public pages never wait on Clerk.
-src/lib/auth-routes.ts         Which paths need Clerk (pure functions, tested).
-                               Clerk keys missing or Clerk failing → public pages still render signed out; auth pages 503
-src/lib/auth.ts                isAdmin(), sessionUser() (Clerk user + verified emails)
+src/pages/admin/index.astro    moderation queues (admins only)
+src/middleware.ts              sets locals.user and locals.admin; /account and /listing/*/claim need sign-in; /admin is 404 for non-admins
+src/lib/auth-routes.ts         which paths need sign-in, safe ?next= paths, email and IP rules (pure functions, tested)
+src/lib/signin.ts              owner sign-in: codes, sessions, limits, cleanup
+src/lib/access.ts              admin sign-in: checks the Cloudflare Access token
+src/lib/email.ts               sends the code through Resend
+src/lib/auth.ts                account lookups for the admin (email ↔ user id)
+src/pages/login/, signup/      the sign-in form; /signup redirects to it
 src/lib/verify.ts              email-domain claim verification
 src/lib/owner.ts               owner writes: claims, submissions, edits
 src/lib/admin.ts               moderation: approve/reject listings, claims, edits

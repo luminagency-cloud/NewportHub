@@ -2,12 +2,11 @@
 // Owner stories: list, newest change first. Write or edit at /admin/stories/<id|new>.
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
-import { isAdmin } from '../../../lib/auth';
 import { adminStories } from '../../../lib/stories';
 import { dateToDay } from '../../../lib/story-form';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 
 const rows = await adminStories();
 const msg = Astro.url.searchParams.get('msg');

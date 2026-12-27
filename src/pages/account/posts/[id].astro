@@ -8,7 +8,7 @@ import { deletePost, getPost, postableListings, savePost } from '../../../lib/po
 import { parsePostForm, POST_LABELS, type PostFormValues } from '../../../lib/post-rules';
 import { allTowns } from '../../../lib/queries';
 
-const { userId } = Astro.locals.auth();
+const { id: userId } = Astro.locals.user!;
 const isNew = Astro.params.id === 'new';
 const row = isNew ? undefined : await getPost(Number(Astro.params.id));
 if (!isNew && row?.post.ownerUserId !== userId) return new Response(null, { status: 404 });
@@ -16,7 +16,7 @@ const post = row?.post;
 const asked = Astro.url.searchParams.get('kind') as PostKind;
 const kind: PostKind = post?.kind ?? (POST_KINDS.includes(asked) ? asked : 'event');
 
-const [mine, towns] = await Promise.all([postableListings(userId!), allTowns()]);
+const [mine, towns] = await Promise.all([postableListings(userId), allTowns()]);
 let listingId = post?.listingId ?? mine[0]?.id ?? null;
 let values: Partial<PostFormValues> = post ?? { townId: mine[0]?.townId ?? undefined, address: mine.length === 1 ? mine[0]!.address : null };
 let errors: string[] = [];
@@ -32,7 +32,7 @@ if (Astro.request.method === 'POST') {
   errors = parsed.errors;
   listingId = Number(form.get('listingId')) || null;
   if (!errors.length) {
-    const r = await savePost(post, { values: parsed.values, listingId, image: form.get('image'), removeImage: form.get('removeImage') === 'yes' }, { admin: false, userId: userId! });
+    const r = await savePost(post, { values: parsed.values, listingId, image: form.get('image'), removeImage: form.get('removeImage') === 'yes' }, { admin: false, userId: userId });
     if ('error' in r) errors = [r.error];
     else return Astro.redirect('/account/posts/?done=saved', 303);
   }

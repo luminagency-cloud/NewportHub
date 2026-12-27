@@ -2,11 +2,10 @@
 // Add (/admin/towns/new) or edit a town: name, URL name, state, merge, delete. Old URLs keep working (301).
 import Base from '../../../layouts/Base.astro';
 import AdminNav from '../../../components/AdminNav.astro';
-import { isAdmin } from '../../../lib/auth';
 import { deleteTown, mergeTown, saveTown, townDetail, townsWithCounts } from '../../../lib/admin-taxonomy';
 
-const { userId } = Astro.locals.auth();
-if (!userId || !isAdmin(userId)) return new Response(null, { status: 404 });
+const { admin } = Astro.locals;
+if (!admin) return new Response(null, { status: 404 });
 
 const isNew = Astro.params.id === 'new';
 const id = isNew ? null : Number(Astro.params.id);
