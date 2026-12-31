@@ -60,6 +60,11 @@ const chip = 'inline-block rounded-full border border-slate-300 bg-white px-3 py
     {title}
   </h1>
   {category?.description && <p class="mb-4 text-slate-600">{category.description}</p>}
+  {slug === 'weddings-and-events' && (
+    <p class="mb-4 text-slate-600">
+      Planning a whole wedding? <a href="https://weddingsinnewport.com/" class="text-sky-700 hover:underline">Married in Newport</a>, which we also run, has venues, vendors and planning guides for couples.
+    </p>
+  )}
   {subLinks.length > 0 && (
     <ul class="mb-3 flex flex-wrap gap-2 text-sm" aria-label="Types">
       {subLinks.map((s) => <li><a href={`/${s.slug}/`} class={`${chip} inline-flex items-center gap-1.5 font-medium`}><CategoryIcon icon={s.icon} parentIcon={category!.icon} class="h-4 w-4 text-sky-700" />{s.name} <span class="text-slate-400">{s.own}</span></a></li>)}
