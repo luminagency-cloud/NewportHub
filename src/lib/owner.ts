@@ -1,5 +1,6 @@
 import { and, count, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { categories, claims, listings, pendingEdits, towns, type Listing, type ListingChanges } from '../db/schema';
+import { notifyAdmin, notifyOwner } from './email';
 import type { SessionUser } from './signin';
 import { db } from './db';
 import { categoryTree } from './queries';
@@ -116,20 +117,38 @@ export async function createClaim(
       .where(and(eq(listings.id, listing.id), isNull(listings.ownerUserId)))
       .returning({ id: listings.id });
     if (!won.length) return { error: 'This listing already has an owner.' };
-    await db().batch([
+    const [, closed] = await db().batch([
       db().insert(claims).values({
         listingId: listing.id, userId: user.id, userEmail: matched, method: 'email_domain', status: 'approved',
         message, reviewedBy: 'auto:email_domain', reviewedAt: new Date(),
       }),
       db().update(claims).set({ status: 'rejected', reviewedBy: 'auto:owner_assigned', reviewedAt: new Date() })
-        .where(and(eq(claims.listingId, listing.id), eq(claims.status, 'pending'))),
+        .where(and(eq(claims.listingId, listing.id), eq(claims.status, 'pending'))).returning({ email: claims.userEmail }),
     ]);
+    notifyAdmin({
+      subject: `${listing.name} was claimed`,
+      lines: [`${matched} now owns “${listing.name}”. Approved automatically: the email matches the business website.`],
+      link: ['Open the listing in admin', `/admin/listings/${listing.id}`],
+    });
+    for (const c of closed) notifyOwner(c.email, claimClosed(listing.name));
     return { result: 'approved' };
   }
 
   await db().insert(claims).values({ listingId: listing.id, userId: user.id, userEmail: user.email, method: 'manual', message });
+  notifyAdmin({
+    subject: `Claim to review: ${listing.name}`,
+    lines: [`${user.email} wants to claim “${listing.name}”.`, message && `They wrote: ${message}`],
+    link: ['Review it', '/admin'],
+  });
   return { result: 'pending' };
 }
+
+/** What the other claimants of a listing hear once it has an owner. */
+export const claimClosed = (name: string) => ({
+  subject: `Your claim on ${name}`,
+  lines: [`We did not approve your claim on “${name}”. If you run this business, you can claim it again and tell us how you are connected to it.`],
+  link: ['See your claims', '/account'] as [string, string],
+});
 
 async function uniqueSlug(base: string) {
   const root = slugify(base) || 'listing';
@@ -161,6 +180,7 @@ export async function submitListing(user: SessionUser, v: ListingFormValues, log
   const id = row!.id;
   const up = await uploadLogo(logo, id);
   if (up.key) await db().update(listings).set({ logoR2Key: up.key }).where(eq(listings.id, id));
+  notifyAdmin({ subject: `New business to review: ${safe.name}`, lines: [`${user.email} added “${safe.name}”.`], link: ['Review it', '/admin'] });
   return { id, logoError: up.error };
 }
 
@@ -208,6 +228,10 @@ export async function saveOwnerEdit(
         await deleteMedia(key);
       }
     }
+    // Still waiting: the admin already heard about it.
+    if (listing.status === 'rejected') {
+      notifyAdmin({ subject: `Sent again for review: ${listing.name}`, lines: [`${user.email} changed “${listing.name}” after it was turned down.`], link: ['Review it', '/admin'] });
+    }
     return { result: 'updated', logoError: applied.error };
   }
 
@@ -235,6 +259,7 @@ export async function saveOwnerEdit(
     await db().update(pendingEdits).set({ changes, userEmail: user.email, updatedAt: new Date() }).where(eq(pendingEdits.id, existing.id));
   } else {
     await db().insert(pendingEdits).values({ listingId: listing.id, userId: user.id, userEmail: user.email, changes });
+    notifyAdmin({ subject: `Changes to review: ${listing.name}`, lines: [`${user.email} changed “${listing.name}”.`], link: ['Review them', '/admin'] });
   }
   return { result: 'queued', logoError: applied.error };
 }

@@ -2,7 +2,7 @@
 // Sign in with a code sent by email. First time in creates the account.
 import Base from '../../layouts/Base.astro';
 import { normalizeEmail, safeNext } from '../../lib/auth-routes';
-import { canSendCodes, sendCode } from '../../lib/email';
+import { sendCode } from '../../lib/email';
 import { CODE_MINUTES, finishSignIn, LOGIN_COOKIE, pendingEmail, SESSION_COOKIE, SESSION_DAYS, startSignIn } from '../../lib/signin';
 
 const next = safeNext(Astro.url.searchParams.get('next'));
@@ -14,18 +14,13 @@ const here = (params: Record<string, string> = {}) => {
 };
 const cookie = { path: '/', httpOnly: true, sameSite: 'lax', secure: Astro.url.protocol === 'https:' } as const;
 
-const available = canSendCodes(Astro.url.hostname);
-if (!available) {
-  Astro.response.status = 503;
-  Astro.response.headers.set('retry-after', '300');
-}
 Astro.response.headers.set('cache-control', 'private, no-store');
 
 let error: string | null = null;
 let typedEmail = '';
 const token = Astro.cookies.get(LOGIN_COOKIE)?.value;
 
-if (available && Astro.request.method === 'POST') {
+if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   if (form.has('code')) {
     const r = await finishSignIn(token, String(form.get('code')));
@@ -52,18 +47,13 @@ if (available && Astro.request.method === 'POST') {
 }
 
 // The code step needs a sign-in in progress; without one it falls back to the email step.
-const sentTo = available && Astro.url.searchParams.get('step') === 'code' ? await pendingEmail(token) : null;
+const sentTo = Astro.url.searchParams.get('step') === 'code' ? await pendingEmail(token) : null;
 const field = 'mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2';
 const button = 'mt-4 w-full rounded-md bg-sky-700 px-4 py-2 font-medium text-white hover:bg-sky-800';
 ---
 <Base title={sentTo ? 'Enter your code' : 'Sign in'} noindex>
   <div class="mx-auto max-w-md py-8">
-    {!available ? (
-      <>
-        <h1 class="mb-2 text-2xl font-bold">Sign-in is not available right now</h1>
-        <p class="text-slate-600">Please try again later.</p>
-      </>
-    ) : sentTo ? (
+    {sentTo ? (
       <>
         <h1 class="mb-2 text-2xl font-bold">Enter your code</h1>
         <p class="mb-6 text-slate-600">We sent a six-digit code to <strong class="break-words">{sentTo}</strong>. It works for {CODE_MINUTES} minutes.</p>

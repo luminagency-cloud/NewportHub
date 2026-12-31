@@ -27,7 +27,7 @@ Put new detail in those files, not here: keep this file under about 100 lines.
   - `MEDIA` — R2 bucket for logos and banner images, served by `src/pages/media/[...key].ts`.
   - `SESSION` — KV, added automatically by the adapter (Astro sessions). Unused so far; the
     adapter provisions it on first deploy.
-- **Sign-in** is our own: owners get a code by email (`src/lib/signin.ts`, sent through Resend); admins
+- **Sign-in** is our own: owners get a code by email (`src/lib/signin.ts`); admins
   come through Cloudflare Access (`src/lib/access.ts`). `src/middleware.ts` sets `Astro.locals.user` and
   `Astro.locals.admin` and guards the routes. See `docs/environment.md`.
 - **Tailwind CSS 4** via `@tailwindcss/vite` (`src/styles/global.css`).

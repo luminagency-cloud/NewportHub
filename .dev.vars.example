@@ -2,8 +2,10 @@
 # See .env.example for what each variable is. These override the live price ids in wrangler.toml.
 # Use test-mode price ids locally, or leave one empty to hide that option.
 
-# Sends sign-in codes. Empty locally = the code is printed in the dev server's log instead.
-RESEND_API_KEY=
+# Where admin notices go (new claims, listings, edits). Empty = none are sent.
+NOTIFY_TO=
+# The mailbox replies go to. Empty = replies go to the sending address, which nobody reads.
+REPLY_TO=
 # Local only: be this admin on localhost, where Cloudflare Access is not in front of /admin.
 DEV_ADMIN_EMAIL=
 

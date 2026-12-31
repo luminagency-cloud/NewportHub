@@ -24,6 +24,11 @@ migrations_dir = "drizzle/migrations"
 binding = "MEDIA"
 bucket_name = "newporthub-media"
 
+# Cloudflare Email Service. newporthub.com is set up for sending (records on cf-bounce.newporthub.com).
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["signin@newporthub.com", "notices@newporthub.com"]
+
 # Daily at 10:00 UTC (5 or 6 AM in Newport): free Featured plans past their last day go back to free.
 [triggers]
 crons = ["0 10 * * *"]

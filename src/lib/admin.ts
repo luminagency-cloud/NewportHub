@@ -2,6 +2,9 @@ import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
 import { categories, claims, listingChanges, listings, pendingEdits, retiredSlugs, towns, type Listing, type ListingChanges } from '../db/schema';
 import { refreshBreakouts } from './categories';
 import { db } from './db';
+import { userEmails } from './auth';
+import { notifyOwner } from './email';
+import { claimClosed } from './owner';
 import { withGrant } from './plans';
 import { fieldChanges } from './listing-form';
 import { deleteMedia } from './media';
@@ -54,6 +57,9 @@ export async function lookups() {
 }
 
 type Result = { ok: string } | { error: string };
+
+/** The account email of a listing's owner, or null. */
+const ownerEmail = async (userId: string | null) => (userId ? ((await userEmails([userId])).get(userId) ?? null) : null);
 
 /**
  * Find a category by name, or create it as a subcategory of `parentId`. Creation fails on a slug
@@ -126,6 +132,7 @@ export async function approveListing(id: number, form: FormData): Promise<Result
     .set({ status: 'published', categoryId, townId, suggestedCategory: null, suggestedTown: null, updatedAt: new Date() })
     .where(eq(listings.id, id));
   await refreshBreakouts();
+  notifyOwner(await ownerEmail(listing.ownerUserId), { subject: `${listing.name} is on NewportHub`, lines: [`“${listing.name}” is now live.`], link: ['See your listing', `/listing/${listing.slug}`] });
   return { ok: `Published “${listing.name}”.` };
 }
 
@@ -134,7 +141,14 @@ export async function rejectListing(id: number): Promise<Result> {
     .update(listings)
     .set({ status: 'rejected', updatedAt: new Date() })
     .where(and(eq(listings.id, id), eq(listings.status, 'pending')))
-    .returning({ name: listings.name });
+    .returning({ name: listings.name, ownerUserId: listings.ownerUserId });
+  if (done[0]) {
+    notifyOwner(await ownerEmail(done[0].ownerUserId), {
+      subject: `Your listing for ${done[0].name}`,
+      lines: [`We did not approve “${done[0].name}” for NewportHub. You can change it and send it again.`],
+      link: ['Open your listings', '/account'],
+    });
+  }
   return done[0] ? { ok: `Rejected “${done[0].name}”.` } : { error: 'Listing is not pending.' };
 }
 
@@ -145,15 +159,17 @@ export async function approveClaim(claimId: number, adminId: string): Promise<Re
     .update(listings)
     .set({ ownerUserId: claim.userId, claimedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(listings.id, claim.listingId), isNull(listings.ownerUserId)))
-    .returning({ name: listings.name });
+    .returning({ name: listings.name, slug: listings.slug });
   if (!won[0]) return { error: 'That listing already has an owner. Reject this claim, or remove the owner first.' };
   const now = new Date();
-  await db().batch([
+  const [, closed] = await db().batch([
     db().update(claims).set({ status: 'approved', reviewedBy: adminId, reviewedAt: now }).where(eq(claims.id, claimId)),
     // One owner per listing: the other open claims on it are closed.
     db().update(claims).set({ status: 'rejected', reviewedBy: adminId, reviewedAt: now })
-      .where(and(eq(claims.listingId, claim.listingId), eq(claims.status, 'pending'), ne(claims.id, claimId))),
+      .where(and(eq(claims.listingId, claim.listingId), eq(claims.status, 'pending'), ne(claims.id, claimId))).returning({ email: claims.userEmail }),
   ]);
+  notifyOwner(claim.userEmail, { subject: `${won[0].name} is yours to manage`, lines: [`Your claim on “${won[0].name}” is approved. You can edit the listing now.`], link: ['Open your listings', '/account'] });
+  for (const c of closed) notifyOwner(c.email, claimClosed(won[0].name));
   return { ok: `${claim.userEmail} now owns “${won[0].name}”.` };
 }
 
@@ -162,7 +178,11 @@ export async function rejectClaim(claimId: number, adminId: string): Promise<Res
     .update(claims)
     .set({ status: 'rejected', reviewedBy: adminId, reviewedAt: new Date() })
     .where(and(eq(claims.id, claimId), eq(claims.status, 'pending')))
-    .returning({ email: claims.userEmail });
+    .returning({ email: claims.userEmail, listingId: claims.listingId });
+  if (done[0]) {
+    const [l] = await db().select({ name: listings.name }).from(listings).where(eq(listings.id, done[0].listingId));
+    notifyOwner(done[0].email, claimClosed(l?.name ?? 'a business'));
+  }
   return done[0] ? { ok: `Rejected claim by ${done[0].email}.` } : { error: 'Claim is not pending.' };
 }
 
@@ -195,6 +215,7 @@ export async function approveEdit(editId: number, adminId: string): Promise<Resu
   const mergedExtras = 'photos' in changes ? (changes.photos ?? []) : (row.listing.photos ?? []);
   for (const key of unusedPhotoKeys(photoSet(row.listing), photoKeySet(mergedCover, mergedExtras))) await deleteMedia(key);
   if (changes.categoryId) await refreshBreakouts();
+  notifyOwner(row.edit.userEmail, { subject: `Your changes to ${row.listing.name} are live`, lines: [`We approved your changes to “${row.listing.name}”.`], link: ['See your listing', `/listing/${row.listing.slug}`] });
   return { ok: `Applied edit to “${row.listing.name}”.` };
 }
 
@@ -212,6 +233,11 @@ export async function rejectEdit(editId: number, adminId: string, note: string |
     .set({ status: 'rejected', reviewNote: note, reviewedBy: adminId, reviewedAt: new Date() })
     .where(eq(pendingEdits.id, editId));
   for (const key of pendingOnlyKeys(row.listing, row.edit.changes)) await deleteMedia(key);
+  notifyOwner(row.edit.userEmail, {
+    subject: `Your changes to ${row.listing.name}`,
+    lines: [`We did not approve your changes to “${row.listing.name}”. The listing stays as it was.`, note && `Our note: ${note}`],
+    link: ['Open your listings', '/account'],
+  });
   return { ok: `Rejected edit to “${row.listing.name}”.` };
 }
 
@@ -235,5 +261,10 @@ export async function decideCommunity(id: number, approve: boolean, adminId: str
   if (approve) {
     await db().insert(listingChanges).values({ listingId: id, userId: adminId, action: 'free community plus approved', changes: { tier: [l.tier, tier], compTier: [l.compTier, 'plus'] } });
   }
+  notifyOwner(await ownerEmail(l.ownerUserId), {
+    subject: approve ? `${l.name} has free Plus` : `Your request for free Plus`,
+    lines: [approve ? `We gave “${l.name}” the free community plan.` : `We did not approve the free community plan for “${l.name}”. Your listing stays on the plan it has.`],
+    link: ['Open your listings', '/account'],
+  });
   return { ok: approve ? `“${l.name}” now has free Plus.` : `Declined the request from “${l.name}”.` };
 }

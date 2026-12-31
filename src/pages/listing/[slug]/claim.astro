@@ -43,8 +43,8 @@ const ownedByMe = listing.ownerUserId === user.id;
         </p>
       ) : (
         <p class="text-slate-700">
-          We review claims by hand.
-          {host && <> To be approved immediately instead, add and verify an email address at <strong>@{host}</strong> in your account settings, then come back.</>}
+          We review claims by hand and email you the answer.
+          {host && <> To be approved immediately instead, sign out, then sign in with an email address at <strong>@{host}</strong> and claim it again.</>}
         </p>
       )}
       <form method="post" class="space-y-4">

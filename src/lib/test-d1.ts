@@ -37,20 +37,30 @@ function d1(sqlite: DatabaseSync) {
   return { prepare, batch: async (list: ReturnType<typeof prepare>[]) => Promise.all(list.map((s) => s.all())) };
 }
 
+export interface SentEmail {
+  to: string;
+  from: { email: string; name: string };
+  subject: string;
+  text: string;
+  html: string;
+  replyTo?: string;
+}
+
 export function setupTestEnv(vars: Record<string, string> = {}) {
   const sqlite = migrated();
   const deleted: string[] = [];
-  const env = { ...vars, DB: d1(sqlite), MEDIA: { delete: async (key: string) => void deleted.push(key), put: async () => {} } };
+  const sent: SentEmail[] = [];
+  const env = { ...vars, DB: d1(sqlite), EMAIL: { send: async (m: SentEmail) => void sent.push(m) }, MEDIA: { delete: async (key: string) => void deleted.push(key), put: async () => {} } };
   (globalThis as { __testEnv?: unknown }).__testEnv = env;
   registerHooks({
     resolve: (specifier, context, next) =>
       specifier === 'cloudflare:workers'
-        ? { url: 'data:text/javascript,export const env = globalThis.__testEnv;', shortCircuit: true }
+        ? { url: 'data:text/javascript,export const env = globalThis.__testEnv; export const waitUntil = () => {};', shortCircuit: true }
         : next(specifier, context),
   });
   sqlite.exec(`
     INSERT INTO towns (id, slug, name, state) VALUES (1, 'newport', 'Newport', 'RI');
     INSERT INTO categories (id, slug, name) VALUES (1, 'restaurants', 'Restaurants');
   `);
-  return { sqlite, deleted };
+  return { sqlite, deleted, sent, env: env as Record<string, unknown> };
 }

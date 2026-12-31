@@ -4,11 +4,11 @@ import { beforeEach, test } from 'node:test';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { setupTestEnv } from './test-d1.ts';
 
-const { sqlite } = setupTestEnv({ ACCESS_TEAM_DOMAIN: 'team.example.com', ACCESS_AUD: 'aud-1', DEV_ADMIN_EMAIL: 'dev@example.com' });
+const { sqlite, sent, env } = setupTestEnv({ ACCESS_TEAM_DOMAIN: 'team.example.com', ACCESS_AUD: 'aud-1', DEV_ADMIN_EMAIL: 'dev@example.com' });
 const { endSession, finishSignIn, pendingEmail, purgeSignIns, sessionUser, startSignIn } = await import('./signin.ts');
 const { adminFromRequest } = await import('./access.ts');
 const { resolveOwner, userEmails } = await import('./auth.ts');
-const { canSendCodes, sendCode } = await import('./email.ts');
+const { sendCode } = await import('./email.ts');
 
 const start = async (email = 'joe@x.com', ip = '1.1.1.1') => (await startSignIn(email, ip))!;
 const wrong = (code: string) => (code === '000000' ? '111111' : '000000');
@@ -109,8 +109,16 @@ test('admin needs a token signed by our Access team, for this site, that has not
   assert.equal(await ask({ 'cf-access-jwt-assertion': 'junk' }), null);
 });
 
-test('without an email key, codes only go to the local log', async () => {
-  assert.equal(canSendCodes('newporthub.com'), false);
+test('codes go out by email on the live site and only to the log on localhost', async () => {
+  sent.length = 0;
+  assert.equal(await sendCode('joe@x.com', '123456', 'localhost'), true);
+  assert.equal(sent.length, 0);
+  assert.equal(await sendCode('joe@x.com', '123456', 'newporthub.com'), true);
+  assert.equal(sent[0]!.to, 'joe@x.com');
+  assert.equal(sent[0]!.from.email, 'signin@newporthub.com');
+  assert.ok(sent[0]!.text.includes('123456') && sent[0]!.html.includes('123456'));
+  const working = env.EMAIL;
+  env.EMAIL = { send: async () => { throw Object.assign(new Error('limit'), { code: 'E_DAILY_LIMIT_EXCEEDED' }); } };
   assert.equal(await sendCode('joe@x.com', '123456', 'newporthub.com'), false);
-  assert.equal(canSendCodes('localhost'), true);
+  env.EMAIL = working;
 });
