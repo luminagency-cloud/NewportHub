@@ -6,6 +6,7 @@ import Base from '../../../../layouts/Base.astro';
 import { billingEnabled, createCheckout, createPortal, hasLiveSubscription, tierConfig } from '../../../../lib/billing';
 import { isBillingInterval, priceConfigured, type BillingInterval, type PaidTier } from '../../../../lib/billing-tier';
 import { db } from '../../../../lib/db';
+import { notifyAdmin } from '../../../../lib/email';
 import { getListing } from '../../../../lib/owner';
 import { PLAN_PRICES, TIER_LABELS, yearlySavings } from '../../../../lib/plans';
 import { listings } from '../../../../db/schema';
@@ -35,7 +36,12 @@ if (Astro.request.method === 'POST') {
     const note = String(form.get('note') ?? '').trim().slice(0, 500);
     if (!note) error = 'Tell us a little about your group.';
     else {
-      if (!listing.compTier) await db().update(listings).set({ compRequestedAt: new Date(), compRequestNote: note }).where(eq(listings.id, listing.id));
+      if (!listing.compTier) {
+        await db().update(listings).set({ compRequestedAt: new Date(), compRequestNote: note }).where(eq(listings.id, listing.id));
+        if (!listing.compRequestedAt) {
+          notifyAdmin({ subject: `Free community plan asked for: ${listing.name}`, lines: [`${user.email} asked for free Plus for “${listing.name}”.`, `They wrote: ${note}`], link: ['Decide', '/admin'] });
+        }
+      }
       return Astro.redirect('/account?done=community-asked', 303);
     }
   } else if (plan === 'basic') {

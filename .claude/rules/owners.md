@@ -33,6 +33,8 @@ paths:
 - **Daily limits** (spam protection): an account can make 5 claims and submit 3 new businesses per
   24 hours (`DAILY_LIMITS` in `src/lib/owner.ts`), counted from its own rows. Sign-in codes have
   their own limits (`src/lib/signin.ts`).
+- **Notices:** the admin gets an email when something needs review, the owner gets the decision
+  (`notifyAdmin`, `notifyOwner` in `src/lib/email.ts`). A new kind of review needs both; `notices.test.ts`.
 - **Admin:** whoever the Cloudflare Access policy "Admin emails" lets in (`docs/environment.md`). The Worker
   checks the Access token too and answers 404 without one. Admins are logged by email address.
 - **Admin edits** (`/admin/listings/<id>`) change every field at once, no review: status, plan, slug,

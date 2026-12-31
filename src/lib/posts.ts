@@ -2,7 +2,9 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { listings, posts, towns, type Post } from '../db/schema';
 import { adDay } from './ad-form';
+import { userEmails } from './auth';
 import { db } from './db';
+import { notifyAdmin, notifyOwner } from './email';
 import { deleteMedia, uploadImage } from './media';
 import { canPost, dateWindow, HOME_DEALS, HOME_EVENTS, MAX_POSTS_PER_DAY, type PostFormValues, type When } from './post-rules';
 
@@ -162,6 +164,10 @@ export async function savePost(existing: Post | undefined, input: SaveInput, act
     id = made!.id;
   }
   if (existing?.imageR2Key && existing.imageR2Key !== imageR2Key) await deleteMedia(existing.imageR2Key);
+  // Still waiting: the admin already heard about it.
+  if (!actor.admin && existing?.status !== 'pending') {
+    notifyAdmin({ subject: `${values.kind === 'event' ? 'Event' : 'Deal'} to review: ${values.title}`, lines: [`An owner sent “${values.title}” for review.`], link: ['Review it', '/admin/posts/'] });
+  }
   return { id: id! };
 }
 
@@ -197,8 +203,16 @@ export async function reviewPost(id: number, version: number, status: 'approved'
     .update(posts)
     .set({ status, reviewNote: note, updatedAt: new Date() })
     .where(and(eq(posts.id, id), eq(posts.status, 'pending'), eq(posts.updatedAt, new Date(version * 1000))))
-    .returning({ id: posts.id });
-  return done.length > 0;
+    .returning({ title: posts.title, ownerUserId: posts.ownerUserId });
+  const post = done[0];
+  if (post?.ownerUserId) {
+    notifyOwner((await userEmails([post.ownerUserId])).get(post.ownerUserId), {
+      subject: status === 'approved' ? `“${post.title}” is approved` : `About “${post.title}”`,
+      lines: [status === 'approved' ? `We approved “${post.title}” for NewportHub.` : `We did not approve “${post.title}”. You can change it and send it again.`, note && `Our note: ${note}`],
+      link: ['Open your events and deals', '/account/posts/'],
+    });
+  }
+  return !!post;
 }
 
 export async function setHomePick(id: number, homePick: boolean) {

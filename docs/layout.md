@@ -34,7 +34,7 @@ src/middleware.ts              sets locals.user and locals.admin; /account and /
 src/lib/auth-routes.ts         which paths need sign-in, safe ?next= paths, email and IP rules (pure functions, tested)
 src/lib/signin.ts              owner sign-in: codes, sessions, limits, cleanup
 src/lib/access.ts              admin sign-in: checks the Cloudflare Access token
-src/lib/email.ts               sends the code through Resend
+src/lib/email.ts               all outgoing email (Cloudflare Email Service): sign-in codes, admin and owner notices
 src/lib/auth.ts                account lookups for the admin (email ↔ user id)
 src/pages/login/, signup/      the sign-in form; /signup redirects to it
 src/lib/verify.ts              email-domain claim verification

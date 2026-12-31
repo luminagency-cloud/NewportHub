@@ -49,7 +49,7 @@ only; migrations are not rolled back). Full details are in [CLAUDE.md](CLAUDE.md
 
 | Variable | Purpose |
 |---|---|
-| `RESEND_API_KEY` | Resend API key, for the sign-in codes emailed to owners |
+| `NOTIFY_TO`, `REPLY_TO` | Where admin notices go, and the mailbox replies to site email go to |
 | `STRIPE_SECRET_KEY` | Stripe secret key for the NewportHub account (`acct_1UVVEACQlLtUg0Tw`) |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret for `https://newporthub.com/api/stripe/webhook` |
 
